@@ -1,0 +1,642 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AuthModal } from './components/AuthModal';
+import { CartDrawer } from './components/CartDrawer';
+import { CategoryCatalogView } from './components/CategoryCatalogView';
+import { CheckoutPage } from './components/CheckoutPage';
+import { CompareModal } from './components/CompareModal';
+import { FeaturedCategories } from './components/FeaturedCategories';
+import { FlashSaleSection } from './components/FlashSaleSection';
+import { Footer } from './components/Footer';
+import { HeroSection } from './components/HeroSection';
+import { MidPromoBanner } from './components/MidPromoBanner';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { Navbar } from './components/Navbar';
+import { ProductCard } from './components/ProductCard';
+import { ProductModal } from './components/ProductModal';
+import { ProductRowSection } from './components/ProductRowSection';
+import { QuickViewModal } from './components/QuickViewModal';
+import { TrackOrderModal } from './components/TrackOrderModal';
+import { WhyChooseUs } from './components/WhyChooseUs';
+import { WishlistDrawer } from './components/WishlistDrawer';
+import { useStore } from './context/StoreContext';
+import { CategoryTile, HomepageSectionKey, Product } from './types/store';
+
+interface ActiveCategoryFilter {
+  key: string;
+  label: string;
+  initialBrand?: string;
+}
+
+type AppRoute = 'home' | 'checkout' | 'admin';
+
+const resolveRouteFromPath = (pathname: string): AppRoute => {
+  if (pathname === '/checkout') return 'checkout';
+  if (pathname === '/admin') return 'admin';
+  return 'home';
+};
+
+export default function App() {
+  const {
+    products,
+    orders,
+    cart,
+    wishlistIds,
+    compareIds,
+    user,
+    settings,
+    appearance,
+    toastMessage,
+    showToast,
+    dismissToast,
+    setUser,
+    addToCart,
+    updateCartQty,
+    removeCartItem,
+    toggleWishlist,
+    clearWishlist,
+    toggleCompare,
+    removeCompare,
+    clearCompare,
+    completeOrder,
+    updateOrderStatus,
+    addProduct,
+    updateProduct,
+    updateProductStock,
+    deleteProduct,
+    resetCatalog,
+    updateSettings,
+    resetSettings,
+  } = useStore();
+
+  const [route, setRoute] = useState<AppRoute>(() =>
+    resolveRouteFromPath(window.location.pathname)
+  );
+  const [activeCategory, setActiveCategory] = useState<ActiveCategoryFilter | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [wishlistOpen, setWishlistOpen] = useState(false);
+  const [trackOrderOpen, setTrackOrderOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [quickPreviewProduct, setQuickPreviewProduct] = useState<Product | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(resolveRouteFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    const brand = settings.storeName.trim() || 'AmarMart';
+    document.title = `${brand} — Fashion, Gadgets, Home & Organic Essentials in Bangladesh`;
+  }, [settings.storeName]);
+
+  const navigateTo = (target: AppRoute) => {
+    const targetPath =
+      target === 'checkout' ? '/checkout' : target === 'admin' ? '/admin' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setRoute(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    if (route !== 'home' || activeCategory !== null) {
+      setActiveCategory(null);
+      navigateTo('home');
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return;
+    }
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleBuyNow = (product: Product, variant?: string, quantity: number = 1) => {
+    addToCart(product, variant, quantity);
+    navigateTo('checkout');
+  };
+
+  const handleOpenCategory = (categoryKey: string, label: string, initialBrand?: string) => {
+    setSearchQuery('');
+    setActiveCategory({ key: categoryKey, label, initialBrand });
+    navigateTo('home');
+  };
+
+  const handleSelectCategoryTile = (tile: CategoryTile) => {
+    handleOpenCategory(tile.categoryKey, tile.label);
+  };
+
+  const flashSaleProducts = useMemo(
+    () => products.filter((p) => p.section === 'flash-sale'),
+    [products]
+  );
+  const trendingFashionProducts = useMemo(
+    () => products.filter((p) => p.section === 'trending-fashion'),
+    [products]
+  );
+  const smartGadgetsProducts = useMemo(
+    () => products.filter((p) => p.section === 'smart-gadgets'),
+    [products]
+  );
+  const homeLifestyleProducts = useMemo(
+    () => products.filter((p) => p.section === 'home-lifestyle'),
+    [products]
+  );
+  const essentialsBeautyProducts = useMemo(
+    () => products.filter((p) => p.section === 'essentials-beauty'),
+    [products]
+  );
+
+  const wishlistProducts = useMemo(
+    () => products.filter((p) => wishlistIds.includes(p.id)),
+    [products, wishlistIds]
+  );
+
+  const compareProducts = useMemo(
+    () =>
+      compareIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p)),
+    [products, compareIds]
+  );
+
+  const searchFilteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        p.subCategory.toLowerCase().includes(q) ||
+        (p.categoryKey && p.categoryKey.toLowerCase().includes(q))
+    );
+  }, [products, searchQuery]);
+
+  const totalCartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+
+  const mobileActiveTab: 'home' | 'categories' | 'cart' | 'track' | 'wishlist' = cartOpen
+    ? 'cart'
+    : trackOrderOpen
+    ? 'track'
+    : wishlistOpen
+    ? 'wishlist'
+    : activeCategory
+    ? 'categories'
+    : 'home';
+
+  if (route === 'admin') {
+    return (
+      <AdminDashboard
+        orders={orders}
+        products={products}
+        settings={settings}
+        onUpdateOrderStatus={updateOrderStatus}
+        onAddProduct={addProduct}
+        onUpdateProduct={updateProduct}
+        onUpdateProductStock={updateProductStock}
+        onDeleteProduct={deleteProduct}
+        onResetCatalog={resetCatalog}
+        onUpdateSettings={updateSettings}
+        onResetSettings={resetSettings}
+        onBackToStore={() => {
+          setActiveCategory(null);
+          navigateTo('home');
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="storefront-shell min-h-screen flex flex-col bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-[#FAFAFA] pb-20 md:pb-0 transition-colors">
+      <Navbar
+        products={products}
+        cartCount={totalCartCount}
+        wishlistCount={wishlistIds.length}
+        user={user}
+        searchQuery={searchQuery}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenWishlist={() => setWishlistOpen(true)}
+        onOpenTrackOrder={() => setTrackOrderOpen(true)}
+        onOpenAuth={() => setAuthOpen(true)}
+        onLogout={() => setUser(null)}
+        onNavigateHome={() => {
+          setSearchQuery('');
+          setActiveCategory(null);
+          navigateTo('home');
+        }}
+        onNavigateSection={scrollToSection}
+        onSelectNavCategory={handleOpenCategory}
+        onSelectProduct={(p) => setQuickViewProduct(p)}
+        onApplySearch={(q) => {
+          setSearchQuery(q);
+          if (q.trim()) {
+            setActiveCategory(null);
+            if (route !== 'home') {
+              navigateTo('home');
+            }
+          }
+        }}
+      />
+
+      {route === 'checkout' ? (
+        <CheckoutPage
+          items={cart}
+          onUpdateQty={updateCartQty}
+          onRemoveItem={removeCartItem}
+          onBackToStore={() => {
+            setActiveCategory(null);
+            navigateTo('home');
+          }}
+          onOrderComplete={completeOrder}
+        />
+      ) : searchQuery.trim().length > 0 ? (
+        /* Real-Time Search Results View */
+        <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-8 md:py-12">
+          <div className="bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+              <div>
+                <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#111111] dark:text-white">
+                  Search Results for{' '}
+                  <span className="text-[#BE185D] dark:text-[#F43F5E]">&ldquo;{searchQuery}&rdquo;</span>
+                </h1>
+                <p className="text-xs text-[#52525B] dark:text-zinc-400 mt-1 leading-relaxed tabular-nums">
+                  {searchFilteredProducts.length}{' '}
+                  {searchFilteredProducts.length === 1 ? 'product' : 'products'} found across{' '}
+                  {settings.storeName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#0D0D0D] dark:bg-white hover:bg-[#9D174D] dark:hover:bg-[#F43F5E] text-white dark:text-[#09090B] dark:hover:text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              >
+                <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+                <span>Clear Search &amp; Back to Home</span>
+              </button>
+            </div>
+
+            {searchFilteredProducts.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                {searchFilteredProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    isWishlisted={wishlistIds.includes(product.id)}
+                    isCompared={compareIds.includes(product.id)}
+                    onToggleWishlist={toggleWishlist}
+                    onToggleCompare={toggleCompare}
+                    onAddToCart={(p) => addToCart(p)}
+                    onQuickView={(p) => setQuickViewProduct(p)}
+                    onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="py-12 text-center space-y-3">
+                <p className="text-sm font-semibold text-gray-600 dark:text-gray-300">
+                  No matching products found for &ldquo;{searchQuery}&rdquo;.
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  Try searching &ldquo;Panjabi&rdquo;, &ldquo;Jamdani&rdquo;, &ldquo;Redmi&rdquo;, &ldquo;Air Fryer&rdquo;, &ldquo;Honey&rdquo;, or &ldquo;Skincare&rdquo;.
+                </p>
+              </div>
+            )}
+          </div>
+        </main>
+      ) : activeCategory ? (
+        /* Filtered Category / "See All" View */
+        <CategoryCatalogView
+          key={`${activeCategory.key}-${activeCategory.initialBrand || 'all'}`}
+          products={products}
+          categoryKey={activeCategory.key}
+          categoryLabel={activeCategory.label}
+          initialBrand={activeCategory.initialBrand}
+          wishlistIds={wishlistIds}
+          compareIds={compareIds}
+          onBackToHome={() => {
+            setActiveCategory(null);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onToggleWishlist={toggleWishlist}
+          onToggleCompare={toggleCompare}
+          onAddToCart={(p) => addToCart(p)}
+          onQuickView={(p) => setQuickViewProduct(p)}
+          onQuickPreview={(p) => setQuickPreviewProduct(p)}
+        />
+      ) : (
+        <main className="flex-1">
+          {appearance.sectionOrder.map((sectionKey: HomepageSectionKey) => {
+            switch (sectionKey) {
+              case 'hero-banner':
+                if (!appearance.showHeroBanner && !appearance.showTrustBadges) return null;
+                return <HeroSection key={sectionKey} onShopNow={scrollToSection} />;
+              case 'flash-sale':
+                if (!appearance.showFlashSale) return null;
+                return (
+                  <FlashSaleSection
+                    key={sectionKey}
+                    products={flashSaleProducts}
+                    wishlistIds={wishlistIds}
+                    compareIds={compareIds}
+                    onToggleWishlist={toggleWishlist}
+                    onToggleCompare={toggleCompare}
+                    onAddToCart={(p) => addToCart(p)}
+                    onQuickView={(p) => setQuickViewProduct(p)}
+                    onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onShopAllDeals={() => handleOpenCategory('flash-sale', 'Flash Deals')}
+                  />
+                );
+              case 'featured-categories':
+                if (!appearance.showFeaturedCategories) return null;
+                return (
+                  <FeaturedCategories
+                    key={sectionKey}
+                    onSelectCategory={handleSelectCategoryTile}
+                  />
+                );
+              case 'trending-fashion':
+                return (
+                  <ProductRowSection
+                    key={sectionKey}
+                    id="trending-fashion"
+                    titleBlack="Trending"
+                    titleRed="Fashion"
+                    products={trendingFashionProducts}
+                    filterTabs={['All', "Men's Panjabi", 'Jamdani & Saree', 'Sneakers', 'Watches', 'Bags']}
+                    wishlistIds={wishlistIds}
+                    compareIds={compareIds}
+                    onToggleWishlist={toggleWishlist}
+                    onToggleCompare={toggleCompare}
+                    onAddToCart={(p) => addToCart(p)}
+                    onQuickView={(p) => setQuickViewProduct(p)}
+                    onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onSeeAll={handleOpenCategory}
+                  />
+                );
+              case 'smart-gadgets':
+                return (
+                  <ProductRowSection
+                    key={sectionKey}
+                    id="smart-gadgets"
+                    titleBlack="Smart Gadgets"
+                    titleRed="& Tech"
+                    products={smartGadgetsProducts}
+                    filterTabs={['All', 'Smartphones', 'Earbuds', 'Chargers', 'Computer & Laptop']}
+                    wishlistIds={wishlistIds}
+                    compareIds={compareIds}
+                    onToggleWishlist={toggleWishlist}
+                    onToggleCompare={toggleCompare}
+                    onAddToCart={(p) => addToCart(p)}
+                    onQuickView={(p) => setQuickViewProduct(p)}
+                    onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onSeeAll={handleOpenCategory}
+                  />
+                );
+              case 'mid-promo':
+                if (!appearance.showMidPromoBanner) return null;
+                return (
+                  <MidPromoBanner
+                    key={sectionKey}
+                    onExploreDeals={() => handleOpenCategory('flash-sale', 'Flash Deals')}
+                  />
+                );
+              case 'home-lifestyle':
+                return (
+                  <ProductRowSection
+                    key={sectionKey}
+                    id="home-lifestyle"
+                    titleBlack="Home"
+                    titleRed="& Lifestyle"
+                    products={homeLifestyleProducts}
+                    filterTabs={['All', 'Kitchen', 'Home Appliance', 'Furniture & Decor', 'Kids & Toys']}
+                    wishlistIds={wishlistIds}
+                    compareIds={compareIds}
+                    onToggleWishlist={toggleWishlist}
+                    onToggleCompare={toggleCompare}
+                    onAddToCart={(p) => addToCart(p)}
+                    onQuickView={(p) => setQuickViewProduct(p)}
+                    onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onSeeAll={handleOpenCategory}
+                  />
+                );
+              case 'essentials-beauty':
+                return (
+                  <ProductRowSection
+                    key={sectionKey}
+                    id="essentials-beauty"
+                    titleBlack="Daily Essentials"
+                    titleRed="& Beauty"
+                    products={essentialsBeautyProducts}
+                    filterTabs={['All', 'Health & Beauty', 'Organic Grocery', 'Personal Care']}
+                    wishlistIds={wishlistIds}
+                    compareIds={compareIds}
+                    onToggleWishlist={toggleWishlist}
+                    onToggleCompare={toggleCompare}
+                    onAddToCart={(p) => addToCart(p)}
+                    onQuickView={(p) => setQuickViewProduct(p)}
+                    onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onSeeAll={handleOpenCategory}
+                  />
+                );
+              case 'why-choose-us':
+                if (!appearance.showWhyChooseUs) return null;
+                return <WhyChooseUs key={sectionKey} />;
+              default:
+                return null;
+            }
+          })}
+        </main>
+      )}
+
+      {/* 10. Dark Black Footer */}
+      <Footer
+        onNavigateSection={scrollToSection}
+        onGoToCheckout={() => navigateTo('checkout')}
+        onOpenTrackOrder={() => setTrackOrderOpen(true)}
+        onOpenAdmin={() => navigateTo('admin')}
+      />
+
+      {/* Slide-over Cart Drawer */}
+      <CartDrawer
+        isOpen={cartOpen}
+        items={cart}
+        onClose={() => setCartOpen(false)}
+        onUpdateQty={updateCartQty}
+        onRemoveItem={removeCartItem}
+        onProceedToCheckout={() => {
+          setCartOpen(false);
+          navigateTo('checkout');
+        }}
+      />
+
+      {/* Wishlist Drawer */}
+      <WishlistDrawer
+        isOpen={wishlistOpen}
+        products={wishlistProducts}
+        onClose={() => setWishlistOpen(false)}
+        onRemove={(id) => toggleWishlist(id)}
+        onClearAll={clearWishlist}
+        onMoveToCart={(p) => {
+          addToCart(p);
+          setWishlistOpen(false);
+          setCartOpen(true);
+        }}
+        onViewProduct={(p) => setQuickViewProduct(p)}
+      />
+
+      {/* Track Order Modal */}
+      <TrackOrderModal
+        isOpen={trackOrderOpen}
+        orders={orders}
+        onClose={() => setTrackOrderOpen(false)}
+      />
+
+      {/* Product Details View Modal */}
+      <ProductModal
+        product={quickViewProduct}
+        isWishlisted={quickViewProduct ? wishlistIds.includes(quickViewProduct.id) : false}
+        onClose={() => setQuickViewProduct(null)}
+        onToggleWishlist={toggleWishlist}
+        onAddToCart={addToCart}
+        onBuyNow={handleBuyNow}
+      />
+
+      {/* Lightweight Quick View Modal (Eye Button) */}
+      <QuickViewModal
+        product={quickPreviewProduct}
+        onClose={() => setQuickPreviewProduct(null)}
+        onAddToCart={addToCart}
+        onOpenFullDetails={(p) => setQuickViewProduct(p)}
+      />
+
+      {/* Side-by-Side Product Compare Modal */}
+      <CompareModal
+        isOpen={compareOpen}
+        products={compareProducts}
+        onClose={() => setCompareOpen(false)}
+        onRemoveProduct={removeCompare}
+        onAddToCart={(p) => addToCart(p)}
+        onClearAll={() => {
+          clearCompare();
+          setCompareOpen(false);
+        }}
+      />
+
+      {/* Auth Modal */}
+      <AuthModal
+        isOpen={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onLogin={(session) => {
+          setUser(session);
+          showToast(`Welcome back, ${session.name}!`);
+        }}
+      />
+
+      {/* Floating Compare Bar */}
+      {compareProducts.length > 0 && route === 'home' && (
+        <div className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:right-auto sm:left-4 z-40 sm:max-w-xl bg-[#0D0D0D] dark:bg-[#141417] text-white px-4 py-2.5 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.28)] border border-[#27272A] flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#F43F5E] whitespace-nowrap">
+            <i className="fa-solid fa-right-left text-xs" aria-hidden="true" />
+            <span>Compare ({compareProducts.length}/3)</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {compareProducts.map((p) => (
+              <span
+                key={p.id}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 text-[11px] font-semibold max-w-[130px]"
+              >
+                <span className="truncate">{p.name}</span>
+                <button
+                  type="button"
+                  onClick={() => removeCompare(p.id)}
+                  aria-label={`Remove ${p.name} from compare`}
+                  className="text-zinc-300 hover:text-white cursor-pointer shrink-0"
+                >
+                  <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 ml-auto">
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#BE185D] hover:bg-[#9D174D] text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            >
+              Compare Now
+            </button>
+            <button
+              type="button"
+              onClick={clearCompare}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-50 bg-[#0D0D0D] dark:bg-[#141417] text-white px-4 py-3 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.28)] border border-[#27272A] flex items-center gap-3 text-xs font-semibold">
+          <i className="fa-solid fa-circle-check text-sm text-[#EC4899] shrink-0" aria-hidden="true" />
+          <span className="max-w-[200px] sm:max-w-[220px] truncate">{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => {
+              dismissToast();
+              setCartOpen(true);
+            }}
+            className="text-[#F43F5E] hover:text-white font-extrabold uppercase tracking-wider whitespace-nowrap cursor-pointer transition-colors"
+          >
+            View Cart
+          </button>
+        </div>
+      )}
+
+      {/* Sticky Mobile Bottom Navigation Bar */}
+      <MobileBottomNav
+        activeTab={mobileActiveTab}
+        cartCount={totalCartCount}
+        wishlistCount={wishlistIds.length}
+        onGoHome={() => {
+          setSearchQuery('');
+          setActiveCategory(null);
+          setCartOpen(false);
+          setTrackOrderOpen(false);
+          setWishlistOpen(false);
+          navigateTo('home');
+        }}
+        onSelectCategory={(tile) => {
+          setCartOpen(false);
+          setTrackOrderOpen(false);
+          setWishlistOpen(false);
+          handleSelectCategoryTile(tile);
+        }}
+        onOpenCart={() => {
+          setTrackOrderOpen(false);
+          setWishlistOpen(false);
+          setCartOpen(true);
+        }}
+        onOpenTrackOrder={() => {
+          setCartOpen(false);
+          setWishlistOpen(false);
+          setTrackOrderOpen(true);
+        }}
+        onOpenWishlist={() => {
+          setCartOpen(false);
+          setTrackOrderOpen(false);
+          setWishlistOpen(true);
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AmarMart",
+  "description": "AmarMart — Trusted Bangladeshi online electronics, smartphones, chargers, lifestyle, and home appliance store with 100% official warranty and fast nationwide delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

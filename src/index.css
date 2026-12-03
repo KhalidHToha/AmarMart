@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --brand-primary: #BE185D;
+  --brand-primary-hover: #9D174D;
+  --brand-accent-dark: #F43F5E;
+  --brand-button: #0D0D0D;
+  --store-font: 'Outfit', 'Hind Siliguri', sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--store-font);
+    scroll-behavior: smooth;
+    background-color: #FAF8F9;
+    color: #111111;
+    overflow-x: hidden;
+    max-width: 100%;
+    transition: background-color 0.2s ease, color 0.2s ease;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #09090B;
+    color: #FAFAFA;
+  }
+
+  .font-mono-num {
+    font-family: var(--store-font);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dynamic WordPress-style Appearance CSS Variable Overrides on Storefront */
+.storefront-shell .text-\[\#BE185D\],
+.storefront-shell .text-\[\#9D174D\] {
+  color: var(--brand-primary) !important;
+}
+
+.storefront-shell .bg-\[\#BE185D\] {
+  background-color: var(--brand-primary) !important;
+}
+
+.storefront-shell .hover\:bg-\[\#9D174D\]:hover,
+.storefront-shell .hover\:bg-\[\#BE185D\]:hover {
+  background-color: var(--brand-primary-hover) !important;
+}
+
+.storefront-shell .hover\:text-\[\#BE185D\]:hover,
+.storefront-shell .hover\:text-\[\#9D174D\]:hover,
+.storefront-shell .group:hover .group-hover\:text-\[\#BE185D\] {
+  color: var(--brand-primary) !important;
+}
+
+.storefront-shell .hover\:border-\[\#BE185D\]:hover,
+.storefront-shell .border-\[\#BE185D\] {
+  border-color: var(--brand-primary) !important;
+}
+
+.storefront-shell button.bg-\[\#0D0D0D\],
+.storefront-shell a.bg-\[\#0D0D0D\] {
+  background-color: var(--brand-button) !important;
+}
+
+html.dark .storefront-shell .dark\:text-\[\#F43F5E\],
+html.dark .storefront-shell .dark\:hover\:text-\[\#F43F5E\]:hover {
+  color: var(--brand-accent-dark) !important;
+}
+
+html.dark .storefront-shell .dark\:bg-\[\#F43F5E\],
+html.dark .storefront-shell .dark\:hover\:bg-\[\#F43F5E\]:hover {
+  background-color: var(--brand-accent-dark) !important;
+}
+
+/* Hide scrollbars on mobile (< 768px) while preserving smooth vertical scroll */
+@media (max-width: 768px) {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Sleek ultra-thin custom scrollbar on desktop (> 768px) */
+@media (min-width: 769px) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #D4D4D8 #FAF8F9;
+  }
+  html.dark * {
+    scrollbar-color: #27272A #09090B;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #FAF8F9;
+  }
+  html.dark ::-webkit-scrollbar-track {
+    background: #09090B;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: #D4D4D8;
+    border-radius: 9999px;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background-color: #27272A;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background-color: #BE185D;
+  }
+}
+
+/* Utility to hide scrollbars cleanly on horizontal lists & mobile drawers */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none !important;
+}
+
+/* Safe bottom padding for mobile bottom navigation on notched devices */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Clean Cash Memo Invoice printing */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .cash-memo-printable,
+  .cash-memo-printable * {
+    visibility: visible !important;
+    color: #111111 !important;
+  }
+  .cash-memo-printable {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

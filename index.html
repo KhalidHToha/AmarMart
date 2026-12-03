@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" class="overflow-x-hidden">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AmarMart — Fashion, Gadgets, Home & Organic Essentials in Bangladesh</title>
+    <meta name="description" content="AmarMart is Bangladesh's all-in-one online mall for Men's & Women's Fashion, Smartphones & Gadgets, Home & Kitchen, Health & Beauty, Furniture, and Organic Groceries with 64-district Cash on Delivery." />
+    <meta property="og:title" content="AmarMart — Bangladesh's Multi-Category Online Shopping Mall" />
+    <meta property="og:description" content="Shop Cotton Panjabi, Jamdani Sarees, Smartphones, Air Fryers, Skincare & Pure Organic Groceries in Bangladesh with fast nationwide delivery." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('amarmart_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-[#FAFAFA] antialiased overflow-x-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
