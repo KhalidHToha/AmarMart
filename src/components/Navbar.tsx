@@ -19,7 +19,12 @@ interface NavbarProps {
   onSelectProduct: (product: Product) => void;
   searchQuery: string;
   onApplySearch: (query: string) => void;
+  /** Opens a published store page by its slug. */
+  onOpenPage: (slug: string) => void;
 }
+
+/** Order for the mobile "Help & Policies" group: core pages first, then custom pages. */
+const CORE_PAGE_ORDER = ['about-us', 'return-policy', 'privacy-policy', 'terms'];
 
 interface NavDropdownItem {
   label: string;
@@ -121,9 +126,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectProduct,
   searchQuery,
   onApplySearch,
+  onOpenPage,
 }) => {
   const { settings, appearance, theme, toggleTheme } = useStore();
   const [searchFocused, setSearchFocused] = useState(false);
+
+  // Published pages in a stable order: core policies first, then any custom pages.
+  const mobileInfoPages = useMemo(() => {
+    const live = appearance.pages.filter((p) => p.published);
+    const rank = (slug: string) => {
+      const i = CORE_PAGE_ORDER.indexOf(slug);
+      return i === -1 ? CORE_PAGE_ORDER.length : i;
+    };
+    return [...live].sort((a, b) => rank(a.slug) - rank(b.slug));
+  }, [appearance.pages]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const safeLogoUrl = useMemo(() => {
@@ -711,6 +727,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <i className="fa-solid fa-chevron-right text-[11px] text-[#FBCFE8]" aria-hidden="true" />
                     </button>
                   </div>
+
+                  {/* Store info & policy pages (only published pages are listed) */}
+                  {mobileInfoPages.length > 0 && (
+                    <div className="pt-2 border-t border-[#E4E4E7] dark:border-[#27272A] space-y-1.5">
+                      <p className="px-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Help &amp; Policies
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {mobileInfoPages.map((page) => (
+                          <button
+                            key={page.id}
+                            type="button"
+                            onClick={() => {
+                              onOpenPage(page.slug);
+                              setMobileMenuOpen(false);
+                            }}
+                            className="min-h-[40px] px-3 py-2 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] text-left text-[11px] font-bold text-[#111111] dark:text-white hover:border-[#BE185D] cursor-pointer"
+                          >
+                            {page.title}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

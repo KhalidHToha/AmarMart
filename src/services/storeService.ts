@@ -3,9 +3,12 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   AppearanceSettings,
   CartItem,
+  CustomPage,
   DeliveryZone,
+  HeroBannerSlide,
   HomepageSectionKey,
   OrderConfirmation,
+  PageBlock,
   OrderStatus,
   PaymentGateway,
   PaymentGatewayType,
@@ -202,12 +205,214 @@ export const DEFAULT_SECTION_ORDER: HomepageSectionKey[] = [
   'why-choose-us',
 ];
 
+/** Lowercase, hyphen-separated URL slug. Falls back to 'page' when nothing usable remains. */
+export const slugify = (raw: string): string => {
+  const slug = raw
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return slug || 'page';
+};
+
+const UPDATED_AT_DEFAULT = '2026-12-01';
+
+export const createPageId = (): string =>
+  `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+export const DEFAULT_PAGES: CustomPage[] = [
+  {
+    id: 'page-about',
+    title: 'About Us',
+    slug: 'about-us',
+    published: true,
+    updatedAt: UPDATED_AT_DEFAULT,
+    blocks: [
+      { id: 'about-1', type: 'heading', text: 'Who we are' },
+      {
+        id: 'about-2',
+        type: 'paragraph',
+        text: 'AmarMart is a Bangladeshi online shopping destination for fashion, smartphones and gadgets, home and kitchen, beauty, and organic groceries. We started in 2021 with a simple goal: give shoppers across Bangladesh the same choice and trust they expect from the best stores in Dhaka, delivered to their door in any of the 64 districts.',
+      },
+      { id: 'about-3', type: 'heading', text: 'What we stand for' },
+      {
+        id: 'about-4',
+        type: 'bullets',
+        items: [
+          '100% authentic products. We buy from official distributors and brand partners.',
+          'Cash on Delivery nationwide, with bKash and Nagad for faster checkout.',
+          'Clear returns. Size exchange and a 7-day return window on eligible items.',
+          'Honest pricing with no hidden fees beyond the delivery charge shown at checkout.',
+        ],
+      },
+      { id: 'about-5', type: 'heading', text: 'Our promise' },
+      {
+        id: 'about-6',
+        type: 'paragraph',
+        text: 'If something is not right, tell us. Our support team responds on WhatsApp and phone during business hours, and we will make it right. Thank you for shopping with AmarMart.',
+      },
+    ],
+  },
+  {
+    id: 'page-privacy',
+    title: 'Privacy Policy',
+    slug: 'privacy-policy',
+    published: true,
+    updatedAt: UPDATED_AT_DEFAULT,
+    blocks: [
+      {
+        id: 'privacy-1',
+        type: 'paragraph',
+        text: 'This policy explains what personal information AmarMart collects when you shop with us, how we use it, and the choices you have. We only collect what we need to deliver your order and support you after the sale.',
+      },
+      { id: 'privacy-2', type: 'heading', text: 'Information we collect' },
+      {
+        id: 'privacy-3',
+        type: 'bullets',
+        items: [
+          'Name, phone number, and delivery address, so we can deliver your order.',
+          'Email address, when you provide it for payment or order updates.',
+          'Payment reference details you share for bKash, Nagad, or international payments.',
+          'Order history and product preferences, to show your past orders and wishlist.',
+        ],
+      },
+      { id: 'privacy-4', type: 'heading', text: 'How we use your information' },
+      {
+        id: 'privacy-5',
+        type: 'bullets',
+        items: [
+          'To confirm, pack, and deliver your orders.',
+          'To send order and delivery updates by SMS, WhatsApp, or phone.',
+          'To prevent fraud and to meet our legal and tax obligations.',
+        ],
+      },
+      { id: 'privacy-6', type: 'heading', text: 'Sharing and security' },
+      {
+        id: 'privacy-7',
+        type: 'paragraph',
+        text: 'We share your details only with delivery partners and payment providers needed to complete your order. We never sell your personal information. We use reasonable safeguards, but no system is perfectly secure, so please keep your payment PINs and OTPs private.',
+      },
+      { id: 'privacy-8', type: 'heading', text: 'Your choices' },
+      {
+        id: 'privacy-9',
+        type: 'paragraph',
+        text: 'To ask for a copy of your data, a correction, or deletion of your account, contact our helpline. We may keep order records for accounting and warranty purposes.',
+      },
+    ],
+  },
+  {
+    id: 'page-returns',
+    title: 'Return & Refund Policy',
+    slug: 'return-policy',
+    published: true,
+    updatedAt: UPDATED_AT_DEFAULT,
+    blocks: [
+      {
+        id: 'returns-1',
+        type: 'paragraph',
+        text: 'We want you to be happy with every purchase. If an item is not right, you can return or exchange it within 7 days of delivery, subject to the conditions below.',
+      },
+      { id: 'returns-2', type: 'heading', text: 'Eligible for return or exchange' },
+      {
+        id: 'returns-3',
+        type: 'bullets',
+        items: [
+          'Items received damaged, defective, or different from the order.',
+          'Wrong size or color, for fashion items with the tags still attached.',
+          'Electronics that fail on arrival. Report within 48 hours with an unboxing video.',
+        ],
+      },
+      { id: 'returns-4', type: 'heading', text: 'Not eligible' },
+      {
+        id: 'returns-5',
+        type: 'bullets',
+        items: [
+          'Items that are used, washed, altered, or missing tags and original packaging.',
+          'Innerwear, cosmetics, and opened skincare or food items, for hygiene reasons.',
+          'Items returned after the 7-day window.',
+        ],
+      },
+      { id: 'returns-6', type: 'heading', text: 'Refunds' },
+      {
+        id: 'returns-7',
+        type: 'bullets',
+        items: [
+          'Cash on Delivery orders: refunds are sent to a bKash or Nagad number you provide, within 5 to 7 working days after we receive the item.',
+          'Prepaid and international orders: refunds go back to the original payment method, which can take 7 to 14 working days depending on your bank or provider.',
+          'Delivery charges are non-refundable unless the return is due to our error.',
+        ],
+      },
+      { id: 'returns-8', type: 'heading', text: 'How to start a return' },
+      {
+        id: 'returns-9',
+        type: 'paragraph',
+        text: 'Contact our helpline with your order number and photos of the item. Our team will confirm eligibility and arrange pickup. Please keep the item in its original packaging until pickup.',
+      },
+    ],
+  },
+  {
+    id: 'page-terms',
+    title: 'Terms & Conditions',
+    slug: 'terms',
+    published: true,
+    updatedAt: UPDATED_AT_DEFAULT,
+    blocks: [
+      {
+        id: 'terms-1',
+        type: 'paragraph',
+        text: 'By using the AmarMart website or placing an order, you agree to these terms. Please read them carefully. If you do not agree, please do not use the store.',
+      },
+      { id: 'terms-2', type: 'heading', text: 'Orders and pricing' },
+      {
+        id: 'terms-3',
+        type: 'bullets',
+        items: [
+          'All prices are shown in Bangladeshi Taka (৳) and include VAT where applicable.',
+          'Delivery charges are shown at checkout and depend on your district.',
+          'We may cancel an order if stock is unavailable, the price is wrong, or we suspect fraud. You will be refunded in full in that case.',
+        ],
+      },
+      { id: 'terms-4', type: 'heading', text: 'Payments' },
+      {
+        id: 'terms-5',
+        type: 'paragraph',
+        text: 'You can pay with Cash on Delivery, bKash, Nagad, or the international methods shown at checkout. For mobile wallets, you must enter the correct sender number and transaction ID. Orders are confirmed after we verify payment.',
+      },
+      { id: 'terms-6', type: 'heading', text: 'Product information' },
+      {
+        id: 'terms-7',
+        type: 'paragraph',
+        text: 'We make every effort to show accurate product images, descriptions, and stock levels. Colors may look slightly different on screens. Warranty terms are those set by the manufacturer or distributor.',
+      },
+      { id: 'terms-8', type: 'heading', text: 'Your responsibilities' },
+      {
+        id: 'terms-9',
+        type: 'paragraph',
+        text: 'You must give accurate contact and delivery details, and use the store only for lawful purposes. Do not attempt to disrupt the website or misuse promotions and discount codes.',
+      },
+      { id: 'terms-10', type: 'heading', text: 'Limitation and governing law' },
+      {
+        id: 'terms-11',
+        type: 'paragraph',
+        text: 'AmarMart is not liable for indirect losses arising from use of the store, beyond what the law requires. These terms are governed by the laws of the People’s Republic of Bangladesh. We may update these terms; the latest version is always on this page.',
+      },
+    ],
+  },
+];
+
 export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
   themePreset: 'sephora-berry',
   primaryColor: '#BE185D',
   buttonColor: '#0D0D0D',
   logoMode: 'text',
   logoUrl: '',
+  // Empty = keep the browser's default icon. Set from the Appearance tab.
+  faviconUrl: '',
+  // Empty = the storefront keeps its built-in showcase carousel. Admin-created slides replace it.
+  heroBanners: [],
+  pages: DEFAULT_PAGES,
   fontFamily: 'Outfit',
   showAnnouncementBar: true,
   announcementText: 'FREE DELIVERY ON ORDERS OVER ৳2,500 | 100% AUTHENTIC PRODUCTS',
@@ -284,6 +489,109 @@ export const computeThemeCssVariables = (appearance: AppearanceSettings): {
   return { primary, primaryHover, accentDark, button, fontStack };
 };
 
+export const MAX_HERO_BANNERS = 6;
+
+export const createHeroBannerId = (): string =>
+  `hero-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+export const DEFAULT_HERO_BANNER: Omit<HeroBannerSlide, 'id'> = {
+  badgeText: '',
+  headline: '',
+  subtitle: '',
+  imageUrl: '',
+  mobileImageUrl: '',
+  buttonText: 'Shop Now',
+  targetType: 'section',
+  targetValue: 'flash-sale',
+  active: true,
+};
+
+/** Keeps only well-formed slides, coerces types, and caps the list. Never throws. */
+export const normalizeHeroBanners = (raw: unknown): HeroBannerSlide[] => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const slides: HeroBannerSlide[] = [];
+  for (const item of raw as Partial<HeroBannerSlide>[]) {
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : createHeroBannerId();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const headline = typeof item.headline === 'string' ? item.headline.trim() : '';
+    const imageUrl = typeof item.imageUrl === 'string' ? item.imageUrl : '';
+    // A slide needs something to show: a headline or an image.
+    if (!headline && !imageUrl) continue;
+    slides.push({
+      id,
+      badgeText: typeof item.badgeText === 'string' ? item.badgeText : '',
+      headline,
+      subtitle: typeof item.subtitle === 'string' ? item.subtitle : '',
+      imageUrl,
+      mobileImageUrl: typeof item.mobileImageUrl === 'string' ? item.mobileImageUrl : '',
+      buttonText:
+        typeof item.buttonText === 'string' && item.buttonText.trim()
+          ? item.buttonText.trim()
+          : DEFAULT_HERO_BANNER.buttonText,
+      targetType: item.targetType === 'category' ? 'category' : 'section',
+      targetValue:
+        typeof item.targetValue === 'string' && item.targetValue.trim()
+          ? item.targetValue.trim()
+          : DEFAULT_HERO_BANNER.targetValue,
+      active: item.active !== false,
+    });
+    if (slides.length >= MAX_HERO_BANNERS) break;
+  }
+  return slides;
+};
+
+const normalizeBlock = (raw: unknown, fallbackId: string): PageBlock | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const item = raw as Partial<PageBlock> & { items?: unknown; text?: unknown };
+  const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : fallbackId;
+  if (item.type === 'heading' || item.type === 'paragraph') {
+    const text = typeof item.text === 'string' ? item.text.trim() : '';
+    return text ? { id, type: item.type, text } : null;
+  }
+  if (item.type === 'bullets') {
+    const items = Array.isArray(item.items)
+      ? item.items.filter((s): s is string => typeof s === 'string').map((s) => s.trim()).filter(Boolean)
+      : [];
+    return items.length > 0 ? { id, type: 'bullets', items } : null;
+  }
+  return null;
+};
+
+/** Validates saved pages. Keeps an explicit empty list (the admin removed every page). */
+export const normalizePages = (raw: unknown): CustomPage[] => {
+  if (!Array.isArray(raw)) return DEFAULT_PAGES;
+  const seenSlugs = new Set<string>();
+  const pages: CustomPage[] = [];
+  for (const item of raw as Partial<CustomPage>[]) {
+    if (!item || typeof item !== 'object') continue;
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    if (!title) continue;
+    let slug = slugify(typeof item.slug === 'string' && item.slug.trim() ? item.slug : title);
+    while (seenSlugs.has(slug)) slug = `${slug}-2`;
+    seenSlugs.add(slug);
+    const blocks = Array.isArray(item.blocks)
+      ? item.blocks
+          .map((b, i) => normalizeBlock(b, `block-${i}`))
+          .filter((b): b is PageBlock => b !== null)
+      : [];
+    pages.push({
+      id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : createPageId(),
+      title,
+      slug,
+      published: item.published !== false,
+      blocks,
+      updatedAt:
+        typeof item.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.updatedAt)
+          ? item.updatedAt
+          : UPDATED_AT_DEFAULT,
+    });
+  }
+  return pages;
+};
+
 export const normalizeAppearanceSettings = (
   raw?: Partial<AppearanceSettings> | null
 ): AppearanceSettings => {
@@ -316,6 +624,9 @@ export const normalizeAppearanceSettings = (
       : DEFAULT_APPEARANCE_SETTINGS.buttonColor,
     logoMode: raw.logoMode === 'image' ? 'image' : 'text',
     logoUrl: typeof raw.logoUrl === 'string' ? raw.logoUrl : '',
+    faviconUrl: typeof raw.faviconUrl === 'string' ? raw.faviconUrl : '',
+    heroBanners: normalizeHeroBanners(raw.heroBanners),
+    pages: normalizePages(raw.pages),
     fontFamily: validFont,
     sectionOrder: mergedOrder,
     navLinks:
@@ -357,6 +668,13 @@ interface ProductRow {
   variants?: string[] | null;
   sizes?: string[] | null;
   tags: string[] | null;
+  sku?: string | null;
+  description?: string | null;
+  gallery_images?: string[] | null;
+  highlights?: string[] | null;
+  is_active?: boolean | null;
+  is_new?: boolean | null;
+  is_featured?: boolean | null;
 }
 
 interface OrderRow {
@@ -460,6 +778,13 @@ const mapRowToProduct = (row: ProductRow): Product => {
     variants: rawColors,
     sizes: Array.isArray(row.sizes) && row.sizes.length > 0 ? row.sizes : undefined,
     tags: Array.isArray(row.tags) && row.tags.length > 0 ? row.tags : undefined,
+    sku: row.sku ?? undefined,
+    description: row.description ?? undefined,
+    galleryImages: Array.isArray(row.gallery_images) && row.gallery_images.length > 0 ? row.gallery_images : undefined,
+    highlights: Array.isArray(row.highlights) && row.highlights.length > 0 ? row.highlights : undefined,
+    isActive: row.is_active !== false,
+    isNew: row.is_new === true,
+    isFeatured: row.is_featured === true,
   };
 };
 
@@ -488,6 +813,13 @@ const mapProductToRow = (product: Product): ProductRow => ({
   colors: product.variants ?? [],
   sizes: product.sizes ?? [],
   tags: product.tags ?? [],
+  sku: product.sku?.trim() ? product.sku.trim() : null,
+  description: product.description ?? '',
+  gallery_images: (product.galleryImages ?? []).slice(0, 3),
+  highlights: product.highlights ?? [],
+  is_active: product.isActive !== false,
+  is_new: product.isNew === true,
+  is_featured: product.isFeatured === true,
 });
 
 const mapRowToOrder = (row: OrderRow): OrderConfirmation => ({

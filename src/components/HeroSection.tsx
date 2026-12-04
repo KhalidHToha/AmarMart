@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../context/StoreContext';
+import { HeroCarousel } from './HeroCarousel';
 import { handleImageFallbackError } from './ProductVisual';
 
 interface HeroSectionProps {
+  /** Scrolls to a homepage section by its key. */
   onShopNow: (targetSection: string) => void;
+  /** Opens a category catalog by its category key. */
+  onOpenCategory: (categoryKey: string) => void;
 }
 
 const TRUST_BADGES = [
@@ -41,9 +45,15 @@ const splitHeadlineHighlight = (rawHeadline: string): { main: string; highlight:
   return { main: trimmed, highlight: '' };
 };
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow, onOpenCategory }) => {
   const { settings, appearance } = useStore();
   const [activeSlide, setActiveSlide] = useState(0);
+
+  // Admin-managed slides replace the built-in showcase carousel whenever any are active.
+  const activeHeroBanners = useMemo(
+    () => appearance.heroBanners.filter((b) => b.active),
+    [appearance.heroBanners]
+  );
 
   const slides = useMemo(() => {
     const { main, highlight } = splitHeadlineHighlight(settings.heroHeadline);
@@ -113,10 +123,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow }) => {
     return null;
   }
 
+  const handleSlideNavigate = (targetType: 'section' | 'category', targetValue: string) => {
+    if (targetType === 'section') {
+      onShopNow(targetValue);
+    } else {
+      onOpenCategory(targetValue);
+    }
+  };
+
   return (
     <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 pb-4 md:pt-7 md:pb-6">
-      {/* Main Promotional Hero Carousel */}
-      {appearance.showHeroBanner && (
+      {/* Main Promotional Hero: admin slides when any are active, otherwise the built-in carousel */}
+      {appearance.showHeroBanner && activeHeroBanners.length > 0 && (
+        <HeroCarousel slides={activeHeroBanners} onNavigate={handleSlideNavigate} />
+      )}
+
+      {appearance.showHeroBanner && activeHeroBanners.length === 0 && (
       <div
         className={`relative rounded-lg overflow-hidden ${slide.bgClass} text-white border border-[#27272A] shadow-[0_8px_28px_rgba(0,0,0,0.12)] transition-colors duration-500`}
       >

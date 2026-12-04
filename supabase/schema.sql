@@ -43,6 +43,19 @@ alter table public.products add column if not exists sizes jsonb not null defaul
 alter table public.products add column if not exists tags jsonb not null default '[]'::jsonb;
 alter table public.products add column if not exists created_at timestamptz not null default now();
 
+-- Catalog manager fields (product management upgrade). All additive and idempotent.
+alter table public.products add column if not exists sku text;
+alter table public.products add column if not exists description text not null default '';
+alter table public.products add column if not exists gallery_images text[] not null default '{}';
+alter table public.products add column if not exists highlights text[] not null default '{}';
+alter table public.products add column if not exists is_active boolean not null default true;
+alter table public.products add column if not exists is_new boolean not null default false;
+alter table public.products add column if not exists is_featured boolean not null default false;
+
+-- SKU must be unique when set. Partial index allows many NULLs for legacy rows.
+create unique index if not exists idx_products_sku_unique on public.products (sku) where sku is not null;
+create index if not exists idx_products_is_active on public.products (is_active);
+
 -- Value constraints. Added only if missing, so re-runs don't fail.
 do $$
 begin

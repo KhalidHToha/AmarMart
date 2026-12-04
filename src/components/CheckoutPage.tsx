@@ -64,7 +64,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const selectedGateway: PaymentGateway | undefined = enabledGateways.find(
     (g) => g.id === selectedGatewayId
   );
-  const [isRedirecting, setIsRedirecting] = useState(false);
+  // Set after the payment link has been opened in a new tab. Gates the Confirm Order step.
+  const [paymentWindowOpened, setPaymentWindowOpened] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<'AMAR10' | 'WELCOME100' | null>(null);
   const [promoFeedback, setPromoFeedback] = useState<string | null>(null);
@@ -121,12 +122,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     setPromoFeedback(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Enter-key submits from any field route through the same flow as the buttons.
-    handlePlaceOrder();
-  };
-
   /** Normalize admin-entered redirect links: add https:// when no protocol is present. */
   const normalizeRedirectUrl = (raw: string): string => {
     const cleaned = raw.trim();
@@ -134,7 +129,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
   };
 
-  const handlePlaceOrder = () => {
+  /**
+   * Validates the shipping form and the selected payment method's fields.
+   * Returns the error map; an empty object means the inputs are valid.
+   * Shared by both steps of the international flow and the local flow.
+   */
+  const validateCheckout = (): Record<string, string> => {
     const nextErrors: Record<string, string> = {};
 
     if (!customerName.trim() || customerName.trim().length < 2) {
@@ -170,10 +170,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       }
     }
 
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || items.length === 0 || !selectedGateway) return;
+    return nextErrors;
+  };
 
+  /** Builds and persists the order, clears the cart, and shows the receipt. */
+  const saveOrder = () => {
+    if (!selectedGateway) return;
     const isInternational = selectedGateway.type === 'international';
+    const cleanedPhone = phone.replace(/[\s-]/g, '');
     const confirmation: OrderConfirmation = {
       orderId: `AM-${Math.floor(100000 + Math.random() * 900000)}`,
       customerName: customerName.trim(),
@@ -209,15 +213,46 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
     setConfirmedOrder(confirmation);
     onOrderComplete(confirmation);
+  };
 
-    // International gateways hand off to the provider after the order is recorded.
-    if (isInternational) {
-      const redirect = normalizeRedirectUrl(selectedGateway.redirectUrl);
-      if (redirect) {
-        setIsRedirecting(true);
-        window.location.assign(redirect);
-      }
+  /**
+   * Step 1 (international only): validate, then open the provider in a NEW tab.
+   * The order is NOT saved here; the checkout stays open so the customer can
+   * return and press Confirm Order.
+   */
+  const handleOpenPaymentLink = () => {
+    if (!selectedGateway || selectedGateway.type !== 'international') return;
+    const nextErrors = validateCheckout();
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    const target = normalizeRedirectUrl(selectedGateway.redirectUrl);
+    if (!target) return;
+    window.open(target, '_blank', 'noopener,noreferrer');
+    setPaymentWindowOpened(true);
+  };
+
+  /**
+   * Step 2: validate again and save the order. For international methods this
+   * is only reachable after the payment window was opened. Local methods save
+   * directly.
+   */
+  const handleConfirmOrder = () => {
+    const nextErrors = validateCheckout();
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || items.length === 0 || !selectedGateway) return;
+    saveOrder();
+  };
+
+  // Enter-key submits from any field route through the same flow as the buttons.
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedGateway?.type === 'international') {
+      if (paymentWindowOpened) handleConfirmOrder();
+      else handleOpenPaymentLink();
+      return;
     }
+    handleConfirmOrder();
   };
 
   // Order Confirmation Screen
@@ -545,6 +580,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         aria-controls={panelId}
                         onClick={() => {
                           setSelectedGatewayId(gw.id);
+                          setPaymentWindowOpened(false);
                           setOpenGatewayId(isOpen ? null : gw.id);
                           setErrors((prev) => ({ ...prev, payment: '' }));
                         }}
@@ -671,7 +707,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 <input
                                   type="email"
                                   value={paymentEmail}
-                                  onChange={(e) => setPaymentEmail(e.target.value)}
+                                  onChange={(e) => {
+                                    setPaymentEmail(e.target.value);
+                                    setPaymentWindowOpened(false);
+                                  }}
                                   placeholder="you@example.com"
                                   className={`w-full h-12 sm:h-10 px-3 rounded-md border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm focus:outline-none ${
                                     errors.paymentEmail
@@ -690,7 +729,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                 <input
                                   type="tel"
                                   value={paymentPhone}
-                                  onChange={(e) => setPaymentPhone(e.target.value)}
+                                  onChange={(e) => {
+                                    setPaymentPhone(e.target.value);
+                                    setPaymentWindowOpened(false);
+                                  }}
                                   placeholder="+1 555 123 4567"
                                   className={`w-full h-12 sm:h-10 px-3 rounded-md border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num focus:outline-none ${
                                     errors.paymentPhone
@@ -705,17 +747,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             </div>
                           )}
 
-                          {/* International: the single primary action. Validates everything,
-                              saves the order as Awaiting Payment, then redirects. */}
+                          {/* International step 1: validates the fields and opens the payment link
+                              in a new tab. The order is not saved until Confirm Order. */}
                           {isIntl && (
                             <button
                               type="button"
-                              onClick={handlePlaceOrder}
-                              disabled={isRedirecting || !redirectTarget}
+                              onClick={handleOpenPaymentLink}
+                              disabled={!redirectTarget}
                               className="w-full min-h-[52px] px-4 py-3.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer"
                             >
-                              <i className={`fa-solid ${isRedirecting ? 'fa-spinner fa-spin' : 'fa-arrow-up-right-from-square'} text-sm`} aria-hidden="true" />
-                              <span>{isRedirecting ? 'Redirecting...' : `Pay via ${gw.title}`}</span>
+                              <i className="fa-solid fa-arrow-up-right-from-square text-sm" aria-hidden="true" />
+                              <span>Pay via {gw.title}</span>
                             </button>
                           )}
                           {isIntl && !redirectTarget && (
@@ -906,17 +948,29 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               </div>
             </div>
 
-                {/* Bottom action: local methods only. International methods use the
-                    "Pay via ..." button inside the accordion so there is one clear action. */}
+                {/* Bottom action. Local methods save directly. International methods:
+                    step 1 is the "Pay via ..." button in the accordion; this Confirm Order
+                    button only appears once the payment window has been opened. */}
                 {selectedGateway?.type === 'international' ? (
-                  <p className="text-[11px] text-center text-zinc-500 dark:text-zinc-400">
-                    Use the <span className="font-bold">Pay via {selectedGateway.title}</span> button above to place your order.
-                  </p>
-                ) : isRedirecting ? (
-                  <div className="w-full min-h-[52px] py-3.5 px-4 rounded-lg bg-[#3F3F46] dark:bg-zinc-700 text-white text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5">
-                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
-                    <span>Redirecting to Payment Gateway...</span>
-                  </div>
+                  paymentWindowOpened ? (
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] text-center text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                        After completing your payment in the new tab, click Confirm Order below.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleConfirmOrder}
+                        className="w-full min-h-[52px] py-4 sm:py-3.5 px-4 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-extrabold uppercase tracking-wider tabular-nums transition-all active:scale-[0.98] cursor-pointer"
+                      >
+                        Confirm Order · {formatBDT(grandTotal)}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-center text-zinc-500 dark:text-zinc-400">
+                      Fill in your {selectedGateway.title} details above and click{' '}
+                      <span className="font-bold">Pay via {selectedGateway.title}</span> to continue.
+                    </p>
+                  )
                 ) : (
                   <button
                     type="submit"

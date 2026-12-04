@@ -32,6 +32,7 @@ import {
 import {
   AppearanceSettings,
   CartItem,
+  CustomPage,
   OrderConfirmation,
   OrderStatus,
   PaymentGateway,
@@ -99,6 +100,8 @@ interface StoreContextValue {
     settingsPatch?: Partial<StoreSettings>
   ) => void;
   resetAppearance: () => void;
+  /** Replace the store pages list. Saves immediately; does not show a publish toast per keystroke. */
+  updatePages: (nextPages: CustomPage[]) => void;
 }
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
@@ -192,6 +195,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return next;
     });
   }, []);
+
+  // Keep the browser tab icon in sync with the admin's favicon. Empty = the page's original icon.
+  useEffect(() => {
+    const head = document.head;
+    let link = head.querySelector<HTMLLinkElement>('link[rel~="icon"][data-store-favicon]');
+    if (!appearance.faviconUrl) {
+      link?.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      link.setAttribute('data-store-favicon', 'true');
+      head.appendChild(link);
+    }
+    if (link.href !== appearance.faviconUrl) {
+      link.href = appearance.faviconUrl;
+    }
+  }, [appearance.faviconUrl]);
 
   useEffect(() => {
     const vars = computeThemeCssVariables(appearance);
@@ -698,6 +720,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Appearance reset to default theme');
   }, [settings, showToast]);
 
+  const updatePages = useCallback(
+    (nextPages: CustomPage[]) => {
+      // Compute the next value outside the state updater so the save runs once, not per StrictMode pass.
+      const nextAppearance: AppearanceSettings = { ...appearance, pages: nextPages };
+      setAppearance(nextAppearance);
+      void saveStoreSettingsToStore(settings, nextAppearance);
+    },
+    [appearance, settings]
+  );
+
   return (
     <StoreContext.Provider
       value={{
@@ -746,6 +778,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         movePaymentGateway,
         replacePaymentGateways,
         updateAppearance,
+        updatePages,
         resetAppearance,
       }}
     >

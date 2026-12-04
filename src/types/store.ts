@@ -63,6 +63,23 @@ export interface Product {
   sizes?: string[];
   tags?: string[];
   imageUrl?: string;
+  /** Stock-keeping unit; auto-generated on create when left blank. */
+  sku?: string | null;
+  /** Long-form product description shown in the product details modal. */
+  description?: string;
+  /** Extra product images (up to 3) shown as a thumbnail switcher. */
+  galleryImages?: string[];
+  /** Short bullet points shown as key highlights. */
+  highlights?: string[];
+  /** When false the product is hidden from the storefront. Defaults to true. */
+  isActive?: boolean;
+  isNew?: boolean;
+  isFeatured?: boolean;
+  /**
+   * URL slug for /product/:slug. Set once when the product is created and kept on rename,
+   * so shared links do not break. Optional for older products, which resolve by ID.
+   */
+  slug?: string;
 }
 
 export interface CartItem {
@@ -182,12 +199,57 @@ export interface NavMenuLink {
   targetValue: string;
 }
 
+/**
+ * A block of page content. Pages are built from typed blocks instead of raw HTML,
+ * so the storefront never renders unsanitized markup.
+ */
+export type PageBlock =
+  | { id: string; type: 'heading'; text: string }
+  | { id: string; type: 'paragraph'; text: string }
+  | { id: string; type: 'bullets'; items: string[] };
+
+export interface CustomPage {
+  id: string;
+  title: string;
+  /** URL segment after /page/. Lowercase letters, digits, and hyphens. */
+  slug: string;
+  /** Hidden pages return a not-found view to customers. */
+  published: boolean;
+  blocks: PageBlock[];
+  /** ISO date (YYYY-MM-DD) shown as "Last updated". */
+  updatedAt: string;
+}
+
+/** One slide in the homepage hero carousel. Managed from the Appearance tab. */
+export interface HeroBannerSlide {
+  id: string;
+  /** Small pill above the headline, e.g. "MEGA SALE 2026". Optional. */
+  badgeText: string;
+  headline: string;
+  subtitle: string;
+  /** Desktop/tablet banner image (data URL or https URL). Optional. */
+  imageUrl: string;
+  /** Optional image used on phones. Falls back to imageUrl when empty. */
+  mobileImageUrl: string;
+  buttonText: string;
+  /** Storefront target: a homepage section key, or a category key like "smartphones-gadgets". */
+  targetType: 'section' | 'category';
+  targetValue: string;
+  active: boolean;
+}
+
 export interface AppearanceSettings {
   themePreset: ThemePresetId;
   primaryColor: string;
   buttonColor: string;
   logoMode: 'text' | 'image';
   logoUrl: string;
+  /** Browser tab icon (data URL or https URL). Empty = use the default favicon. */
+  faviconUrl: string;
+  /** Hero carousel slides. Only active slides are shown on the storefront. */
+  heroBanners: HeroBannerSlide[];
+  /** Editable store pages (About, Privacy, Returns, Terms, and any custom pages). */
+  pages: CustomPage[];
   fontFamily: FontFamilyOption;
   showAnnouncementBar: boolean;
   announcementText: string;

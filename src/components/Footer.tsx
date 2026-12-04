@@ -7,6 +7,8 @@ interface FooterProps {
   onGoToCheckout: () => void;
   onOpenTrackOrder: () => void;
   onOpenAdmin: () => void;
+  /** Opens a published store page by its slug, e.g. "about-us". */
+  onOpenPage: (slug: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -14,8 +16,13 @@ export const Footer: React.FC<FooterProps> = ({
   onGoToCheckout,
   onOpenTrackOrder,
   onOpenAdmin,
+  onOpenPage,
 }) => {
   const { settings, appearance } = useStore();
+
+  /** Footer links point at the page slug, and only render when the page is published. */
+  const pageIsLive = (slug: string) =>
+    appearance.pages.some((p) => p.slug === slug && p.published);
   const brandTrimmed = settings.storeName.trim() || 'AmarMart';
   const hasMartSuffix = /mart$/i.test(brandTrimmed) && brandTrimmed.length > 4;
 
@@ -188,14 +195,37 @@ export const Footer: React.FC<FooterProps> = ({
                   Express Checkout
                 </button>
               </li>
+              {pageIsLive('about-us') && (
+                <li>
+                  <button type="button" onClick={() => onOpenPage('about-us')} className="hover:text-white cursor-pointer">
+                    About Us
+                  </button>
+                </li>
+              )}
+              {pageIsLive('return-policy') && (
+                <li>
+                  <button type="button" onClick={() => onOpenPage('return-policy')} className="hover:text-white cursor-pointer">
+                    Return &amp; Refund Policy
+                  </button>
+                </li>
+              )}
+              {pageIsLive('privacy-policy') && (
+                <li>
+                  <button type="button" onClick={() => onOpenPage('privacy-policy')} className="hover:text-white cursor-pointer">
+                    Privacy Policy
+                  </button>
+                </li>
+              )}
+              {pageIsLive('terms') && (
+                <li>
+                  <button type="button" onClick={() => onOpenPage('terms')} className="hover:text-white cursor-pointer">
+                    Terms &amp; Conditions
+                  </button>
+                </li>
+              )}
               <li>
                 <button type="button" onClick={() => onNavigateSection('why-choose-us')} className="hover:text-white cursor-pointer">
                   Official Warranty Policy
-                </button>
-              </li>
-              <li>
-                <button type="button" onClick={() => onNavigateSection('why-choose-us')} className="hover:text-white cursor-pointer">
-                  7-Day Replacement &amp; Return
                 </button>
               </li>
               <li>

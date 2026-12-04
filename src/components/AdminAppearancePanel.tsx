@@ -11,6 +11,7 @@ import {
   NavMenuLink,
   StoreSettings,
 } from '../types/store';
+import { AdminHeroBannersManager } from './AdminHeroBannersManager';
 import { handleImageFallbackError } from './ProductVisual';
 
 interface AdminAppearancePanelProps {
@@ -549,6 +550,65 @@ export const AdminAppearancePanel: React.FC<AdminAppearancePanelProps> = ({
             </div>
           </div>
 
+          {/* Favicon: browser tab icon, applied live as the admin edits */}
+          <div className="space-y-2.5 pt-4 border-t border-gray-100">
+            <div>
+              <label className="block text-xs font-bold text-gray-700">Favicon (browser tab icon)</label>
+              <p className="text-[11px] text-gray-500">
+                Square PNG, SVG, or ICO, at least 64×64. Updates the browser tab immediately after publishing.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-lg border border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                {draft.faviconUrl ? (
+                  <img
+                    src={draft.faviconUrl}
+                    alt="Favicon preview"
+                    referrerPolicy="no-referrer"
+                    onError={handleImageFallbackError}
+                    className="w-8 h-8 object-contain"
+                  />
+                ) : (
+                  <i className="fa-regular fa-image text-gray-300" aria-hidden="true" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
+                <input
+                  type="url"
+                  value={draft.faviconUrl.startsWith('data:') ? '' : draft.faviconUrl}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, faviconUrl: e.target.value }))}
+                  placeholder="https://example.com/favicon.png"
+                  aria-label="Favicon image URL"
+                  className="flex-1 min-w-[160px] h-9 px-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
+                />
+                <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-dashed border-gray-300 hover:border-[#E11D48] bg-[#FAFAFB] text-xs font-bold text-gray-700 hover:text-[#E11D48] cursor-pointer shrink-0">
+                  <i className="fa-solid fa-cloud-arrow-up text-xs" aria-hidden="true" />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={(e) => {
+                      readFileAsDataUrl(e.target.files?.[0], (url) =>
+                        setDraft((prev) => ({ ...prev, faviconUrl: url }))
+                      );
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {draft.faviconUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, faviconUrl: '' }))}
+                    className="h-9 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-500 hover:text-[#E11D48] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Font Family Switcher */}
           <div className="space-y-2 pt-1">
             <label className="block text-xs font-bold text-gray-700">
@@ -760,6 +820,21 @@ export const AdminAppearancePanel: React.FC<AdminAppearancePanelProps> = ({
                 className="w-full h-9 px-3 rounded-lg border border-gray-200 bg-white text-xs focus:outline-none focus:border-[#111827]"
               />
             </div>
+          </div>
+
+          {/* Hero Banners carousel manager. When any slides exist they replace the single-banner fields above. */}
+          <div className="space-y-3 pt-4 border-t border-gray-100">
+            <div>
+              <p className="text-xs font-extrabold text-[#111111]">Hero Banners (carousel)</p>
+              <p className="text-[11px] text-gray-500">
+                Add slides with their own image, badge, headline, and button. Two or more active slides
+                turn into an auto-playing carousel.
+              </p>
+            </div>
+            <AdminHeroBannersManager
+              slides={draft.heroBanners}
+              onChange={(next) => setDraft((prev) => ({ ...prev, heroBanners: next }))}
+            />
           </div>
         </div>
 

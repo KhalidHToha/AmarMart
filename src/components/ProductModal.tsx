@@ -3,7 +3,7 @@ import { useStore } from '../context/StoreContext';
 import { formatBDT } from '../data/catalog';
 import { Product } from '../types/store';
 import { EmiCalculatorModal } from './EmiCalculatorModal';
-import { ProductVisual } from './ProductVisual';
+import { handleImageFallbackError, ProductVisual } from './ProductVisual';
 
 interface ProductModalProps {
   product: Product | null;
@@ -134,6 +134,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [selectedTierIdx, setSelectedTierIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [emiOpen, setEmiOpen] = useState(false);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+
+  // Main thumbnail first, then up to three gallery angles, de-duplicated.
+  const galleryView = useMemo(() => {
+    if (!product) return [];
+    const all = [product.imageUrl, ...(product.galleryImages ?? [])].filter(
+      (src): src is string => typeof src === 'string' && src.trim().length > 0
+    );
+    return [...new Set(all)].slice(0, 4);
+  }, [product]);
 
   const colorOptions = useMemo(
     () => (product ? getColorOptions(product) : []),
@@ -150,6 +160,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     setSelectedTierIdx(0);
     setQuantity(1);
     setEmiOpen(false);
+    setActiveImageIdx(0);
   }, [product?.id]);
 
   if (!product) return null;
@@ -241,11 +252,39 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   accentColor={activeColor.hex}
                   secondaryColor={product.secondaryColor}
                   brand={product.brand}
-                  imageUrl={product.imageUrl}
+                  imageUrl={galleryView[activeImageIdx] ?? product.imageUrl}
                   name={product.name}
                   className="w-full h-full"
                 />
               </div>
+
+              {/* Gallery thumbnail switcher: only shown when extra images exist */}
+              {galleryView.length > 1 && (
+                <div className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Product images">
+                  {galleryView.map((src, idx) => (
+                    <button
+                      key={`${src}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveImageIdx(idx)}
+                      aria-label={`Show image ${idx + 1}`}
+                      aria-pressed={activeImageIdx === idx}
+                      className={`w-14 h-14 shrink-0 rounded-md border bg-white dark:bg-[#141417] p-1 flex items-center justify-center overflow-hidden cursor-pointer transition-colors ${
+                        activeImageIdx === idx
+                          ? 'border-[#111827] dark:border-white ring-1 ring-[#111827] dark:ring-white'
+                          : 'border-[#E4E4E7] dark:border-[#27272A] hover:border-[#111827] dark:hover:border-white'
+                      }`}
+                    >
+                      <img
+                        src={src}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        onError={handleImageFallbackError}
+                        className="w-full h-full object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Warranty & Authenticity Strip */}
               <div className="w-full grid grid-cols-2 gap-2 pt-3 border-t border-[#E4E4E7] dark:border-[#27272A]">
@@ -283,6 +322,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     {product.rating}
                   </span>
                   <span>({product.reviewCount} verified reviews)</span>
+                  {product.sku && (
+                    <>
+                      <span>·</span>
+                      <span className="font-mono-num font-bold text-[#111111] dark:text-white">SKU {product.sku}</span>
+                    </>
+                  )}
                 </div>
 
                 <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#111111] dark:text-white mt-1.5 leading-snug">
@@ -406,20 +451,34 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 </div>
               )}
 
-              {/* Full Specifications */}
+              {/* Key Highlights (falls back to specs for products saved before highlights existed) */}
               <div>
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#52525B] dark:text-[#A1A1AA] mb-1.5">
-                  Full Specifications
+                  {product.highlights && product.highlights.length > 0 ? 'Key Highlights' : 'Full Specifications'}
                 </h3>
                 <ul className="grid grid-cols-1 gap-1.5 bg-[#FAF8F9] dark:bg-[#09090B] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] p-3">
-                  {product.specs.map((spec) => (
-                    <li key={spec} className="flex items-start gap-2 text-xs text-[#111111] dark:text-[#A1A1AA]">
-                      <i className="fa-solid fa-circle-check text-xs text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{spec}</span>
-                    </li>
-                  ))}
+                  {(product.highlights && product.highlights.length > 0 ? product.highlights : product.specs).map(
+                    (spec) => (
+                      <li key={spec} className="flex items-start gap-2 text-xs text-[#111111] dark:text-[#A1A1AA]">
+                        <i className="fa-solid fa-circle-check text-xs text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{spec}</span>
+                      </li>
+                    )
+                  )}
                 </ul>
               </div>
+
+              {/* Full product description */}
+              {product.description && product.description.trim() && (
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#52525B] dark:text-[#A1A1AA] mb-1.5">
+                    About this product
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[#111111] dark:text-[#A1A1AA] whitespace-pre-line">
+                    {product.description}
+                  </p>
+                </div>
+              )}
 
               {/* Quantity Selector & Subtotal */}
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">

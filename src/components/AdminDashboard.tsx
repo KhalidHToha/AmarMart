@@ -11,6 +11,8 @@ import {
 } from '../types/store';
 import { AdminAppearancePanel } from './AdminAppearancePanel';
 import { AdminPaymentGatewaysPanel } from './AdminPaymentGatewaysPanel';
+import { AdminPagesPanel } from './AdminPagesPanel';
+import { AdminProductsPanel, ProductFocusRequest } from './AdminProductsPanel';
 import { handleImageFallbackError, ProductVisual } from './ProductVisual';
 
 interface AdminDashboardProps {
@@ -28,7 +30,7 @@ interface AdminDashboardProps {
   onBackToStore: () => void;
 }
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'payment' | 'appearance' | 'settings';
+type AdminTab = 'overview' | 'orders' | 'products' | 'payment' | 'pages' | 'appearance' | 'settings';
 
 const TAB_META: Record<AdminTab, { title: string; subtitle: string; iconClass: string }> = {
   overview: {
@@ -50,6 +52,11 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string; iconClass: s
     title: 'Payment Gateways & Checkout Methods',
     subtitle: 'Add, reorder, and toggle the checkout accordion payment options',
     iconClass: 'fa-solid fa-credit-card',
+  },
+  pages: {
+    title: 'Store Pages',
+    subtitle: 'Edit About Us, Privacy, Returns, Terms, and custom pages',
+    iconClass: 'fa-solid fa-file-lines',
   },
   appearance: {
     title: 'Appearance',
@@ -177,6 +184,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     appearance,
     updateAppearance,
     resetAppearance,
+    updatePages,
     toastMessage,
     dismissToast,
     isSupabaseConnected,
@@ -203,38 +211,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [orderStatusFilter, setOrderStatusFilter] = useState<'All' | OrderStatus>('All');
   const [invoiceOrder, setInvoiceOrder] = useState<OrderConfirmation | null>(null);
 
-  // Add Product Form State
-  const [title, setTitle] = useState('');
-  const [departmentKey, setDepartmentKey] = useState('mens-fashion');
-  const [category, setCategory] = useState<SectionCategory>('trending-fashion');
-  const [brand, setBrand] = useState('');
-  const [price, setPrice] = useState('');
-  const [oldPrice, setOldPrice] = useState('');
-  const [discountPercent, setDiscountPercent] = useState('');
-  const [stockQty, setStockQty] = useState('15');
-  const [warranty, setWarranty] = useState('7D Size Exchange');
-  const [variantsInput, setVariantsInput] = useState('');
-  const [sizesInput, setSizesInput] = useState('');
-  const [isFlashSale, setIsFlashSale] = useState(false);
-  const [imageUrl, setImageUrl] = useState('');
-  const [formFeedback, setFormFeedback] = useState<string | null>(null);
-
-  // Inventory Filters & Inline Edit State
-  const [productSearch, setProductSearch] = useState('');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
-  const [flashOnly, setFlashOnly] = useState(false);
-  const [editingProductId, setEditingProductId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editPrice, setEditPrice] = useState('');
-  const [editOldPrice, setEditOldPrice] = useState('');
-  const [editStock, setEditStock] = useState('');
-  const [editWarranty, setEditWarranty] = useState('');
-  const [editVariantsInput, setEditVariantsInput] = useState('');
-  const [editSizesInput, setEditSizesInput] = useState('');
-  const [editFlashSale, setEditFlashSale] = useState(false);
-  const [editFallbackSection, setEditFallbackSection] =
-    useState<SectionCategory>('trending-fashion');
-  const [editImageUrl, setEditImageUrl] = useState('');
+  // Products panel focus requests (quick search / overview shortcuts)
+  const [productFocus, setProductFocus] = useState<ProductFocusRequest | null>(null);
 
   // Storefront & Banner Settings Draft State
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(settings);
@@ -318,19 +296,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     });
   }, [orders, orderSearch, orderStatusFilter]);
 
-  const filteredProducts = useMemo(() => {
-    const q = productSearch.trim().toLowerCase();
-    return products.filter((p) => {
-      if (lowStockOnly && p.stock >= 5) return false;
-      if (flashOnly && p.section !== 'flash-sale') return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.section.toLowerCase().includes(q)
-      );
-    });
-  }, [products, productSearch, lowStockOnly, flashOnly]);
 
   const quickSearchMatches = useMemo(() => {
     const q = quickSearch.trim().replace(/^#/, '').toLowerCase();
@@ -357,7 +322,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleQuickSearchChange = (val: string) => {
     setQuickSearch(val);
     if (activeTab === 'orders') setOrderSearch(val);
-    if (activeTab === 'products') setProductSearch(val);
+    if (activeTab === 'products') requestProductFocus({ search: val });
+  };
+
+  /** Pre-filter the products panel from the quick search or an overview shortcut. */
+  const requestProductFocus = (request: { search?: string; stock?: 'all' | 'in' | 'low' | 'out' }) => {
+    setProductFocus((prev) => ({ ...request, nonce: (prev?.nonce ?? 0) + 1 }));
   };
 
   const handleLogin = (e: React.FormEvent) => {
@@ -378,17 +348,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setQuickSearch('');
   };
 
-  const handlePriceOrOldChange = (nextPriceStr: string, nextOldStr: string) => {
-    setPrice(nextPriceStr);
-    setOldPrice(nextOldStr);
-    const p = Number(nextPriceStr);
-    const o = Number(nextOldStr);
-    if (p > 0 && o > p) {
-      const pct = Math.round(((o - p) / o) * 100);
-      setDiscountPercent(String(pct));
-    }
-  };
-
   const readImageFileAsDataUrl = (
     file: File | undefined,
     onLoaded: (dataUrl: string) => void
@@ -401,146 +360,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     };
     reader.readAsDataURL(file);
-  };
-
-  const parseCsvTokens = (raw: string): string[] =>
-    raw
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-  const toggleCreateSizeChip = (chip: string) => {
-    const existing = parseCsvTokens(sizesInput);
-    const next = existing.includes(chip)
-      ? existing.filter((x) => x !== chip)
-      : [...existing, chip];
-    setSizesInput(next.join(', '));
-  };
-
-  const handleDepartmentChange = (deptKey: string) => {
-    setDepartmentKey(deptKey);
-    const mapped = DEPARTMENT_DEFAULTS[deptKey];
-    if (mapped && !isFlashSale) {
-      setCategory(mapped.section);
-    }
-  };
-
-  const handleCreateProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    const numericPrice = Number(price);
-    const numericOld = Number(oldPrice) || numericPrice;
-    const numericDiscount =
-      Number(discountPercent) ||
-      (numericOld > numericPrice
-        ? Math.round(((numericOld - numericPrice) / numericOld) * 100)
-        : 0);
-
-    if (!title.trim() || !numericPrice || numericPrice <= 0) {
-      setFormFeedback('Please enter a valid product title and price in ৳.');
-      return;
-    }
-
-    const parsedStock = Math.max(0, Number.parseInt(stockQty, 10) || 0);
-    const resolvedSection: SectionCategory = isFlashSale ? 'flash-sale' : category;
-    const deptMeta = DEPARTMENT_DEFAULTS[departmentKey];
-    const catMeta =
-      CATEGORY_OPTIONS.find((c) => c.value === category) || CATEGORY_OPTIONS[0];
-    const parsedVariants = parseCsvTokens(variantsInput);
-    const parsedSizes = parseCsvTokens(sizesInput);
-
-    const newProduct: Product = {
-      id: `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      name: title.trim(),
-      brand: brand.trim() || settings.storeName || 'AmarMart',
-      subCategory: deptMeta?.subCategory || catMeta.defaultSub,
-      categoryKey: departmentKey || catMeta.defaultCatKey,
-      section: resolvedSection,
-      price: numericPrice,
-      originalPrice: Math.max(numericPrice, numericOld),
-      discountPercent: numericDiscount,
-      warranty: warranty.trim() || '12M Official',
-      badgeText: isFlashSale ? 'FLASH SALE' : undefined,
-      stock: parsedStock,
-      inStock: parsedStock > 0,
-      rating: 4.9,
-      reviewCount: 1,
-      visualType: deptMeta?.visual || catMeta.defaultVisual,
-      accentColor: '#111827',
-      secondaryColor: '#E11D48',
-      imageUrl: imageUrl.trim() || undefined,
-      variants: parsedVariants.length > 0 ? parsedVariants : ['Standard Edition'],
-      sizes: parsedSizes.length > 0 ? parsedSizes : undefined,
-      tags: [departmentKey],
-      specs: [
-        `${warranty.trim() || '12M Official'} Coverage`,
-        '100% Authentic & Quality Checked',
-        'Fast Delivery Across All 64 Districts',
-      ],
-    };
-
-    onAddProduct(newProduct);
-    setTitle('');
-    setBrand('');
-    setPrice('');
-    setOldPrice('');
-    setDiscountPercent('');
-    setStockQty('15');
-    setWarranty('7D Size Exchange');
-    setVariantsInput('');
-    setSizesInput('');
-    setIsFlashSale(false);
-    setImageUrl('');
-    setFormFeedback(`"${newProduct.name}" added to storefront!`);
-    window.setTimeout(() => setFormFeedback(null), 3000);
-  };
-
-  const startEditingProduct = (product: Product) => {
-    setEditingProductId(product.id);
-    setEditTitle(product.name);
-    setEditPrice(String(product.price));
-    setEditOldPrice(String(product.originalPrice));
-    setEditStock(String(product.stock));
-    setEditWarranty(product.warranty);
-    setEditVariantsInput((product.variants || []).join(', '));
-    setEditSizesInput((product.sizes || []).join(', '));
-    setEditFlashSale(product.section === 'flash-sale');
-    setEditFallbackSection(
-      product.section === 'flash-sale' ? 'trending-fashion' : product.section
-    );
-    setEditImageUrl(product.imageUrl || '');
-  };
-
-  const saveInlineProductEdit = (product: Product) => {
-    const parsedPrice = Number(editPrice);
-    const parsedOldPrice = Number(editOldPrice);
-    const parsedStock = Math.max(0, Number.parseInt(editStock, 10) || 0);
-    if (!editTitle.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0) return;
-
-    const nextSection: SectionCategory = editFlashSale
-      ? 'flash-sale'
-      : product.section === 'flash-sale'
-      ? editFallbackSection
-      : product.section;
-
-    const parsedVariants = parseCsvTokens(editVariantsInput);
-    const parsedSizes = parseCsvTokens(editSizesInput);
-
-    onUpdateProduct(product.id, {
-      name: editTitle.trim(),
-      price: parsedPrice,
-      originalPrice:
-        !Number.isNaN(parsedOldPrice) && parsedOldPrice >= parsedPrice
-          ? parsedOldPrice
-          : parsedPrice,
-      stock: parsedStock,
-      warranty: editWarranty.trim() || product.warranty,
-      variants: parsedVariants.length > 0 ? parsedVariants : undefined,
-      sizes: parsedSizes.length > 0 ? parsedSizes : undefined,
-      section: nextSection,
-      badgeText: editFlashSale ? 'FLASH SALE' : undefined,
-      imageUrl: editImageUrl.trim() || undefined,
-    });
-    setEditingProductId(null);
   };
 
   const handleSaveSettings = (e: React.FormEvent) => {
@@ -684,6 +503,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       badge: settings.paymentGateways.filter((g) => !g.enabled).length,
       badgeTone: 'rose',
     },
+    { id: 'pages', label: 'Pages', iconClass: 'fa-solid fa-file-lines' },
     { id: 'appearance', label: 'Appearance', iconClass: 'fa-solid fa-paintbrush' },
     { id: 'settings', label: 'Store Settings', iconClass: 'fa-solid fa-sliders' },
   ];
@@ -929,9 +749,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           type="button"
                           onMouseDown={() => {
                             setActiveTab('products');
-                            setProductSearch(prod.name);
-                            setLowStockOnly(false);
-                            setFlashOnly(false);
+                            requestProductFocus({ search: prod.name });
                             setQuickSearchFocused(false);
                           }}
                           className="w-full px-3.5 py-2.5 text-left hover:bg-[#F3F4F6] flex items-center justify-between gap-2 cursor-pointer"
@@ -1149,7 +967,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="button"
                     onClick={() => {
                       setActiveTab('products');
-                      setLowStockOnly(true);
+                      requestProductFocus({ stock: 'low' });
                     }}
                     className="text-xs font-extrabold text-[#E11D48] hover:underline cursor-pointer"
                   >
@@ -1460,707 +1278,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* ==================== TAB 3: PRODUCTS MANAGER ==================== */}
           {activeTab === 'products' && (
-            <div className="space-y-4">
-              {isProductsDbEmpty && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                      <i className="fa-solid fa-database text-sm" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-[#111111]">
-                        Your Supabase products table is currently empty
-                      </p>
-                      <p className="text-[11px] text-gray-600 mt-0.5">
-                        The storefront is displaying local demo items. Seed them into your database with one click so edits, stock updates, and deletions persist live.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void seedDemoProducts()}
-                    disabled={isSeedingProducts}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 text-white text-xs font-extrabold transition-colors cursor-pointer shrink-0"
-                  >
-                    <i
-                      className={`fa-solid ${
-                        isSeedingProducts ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'
-                      } text-xs`}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {isSeedingProducts ? 'Seeding Products...' : 'Seed Demo Products to Database'}
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                {/* Left: Add New Product Form */}
-                <section className="xl:col-span-4 bg-white rounded-2xl border border-gray-200 p-5 space-y-4 shadow-2xs">
-                <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-                  <i className="fa-solid fa-plus text-sm text-[#E11D48]" aria-hidden="true" />
-                  <h2 className="text-sm font-extrabold text-[#111111]">Add New Product</h2>
-                </div>
-
-                <form onSubmit={handleCreateProduct} className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Product Title <span className="text-[#E11D48]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g., Egyptian Cotton Eid Panjabi"
-                      className="w-full h-9 px-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Department (10 Store Categories)
-                    </label>
-                    <select
-                      value={departmentKey}
-                      onChange={(e) => handleDepartmentChange(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold focus:outline-none focus:border-[#111827]"
-                    >
-                      {FEATURED_CATEGORIES.map((cat) => (
-                        <option key={cat.id} value={cat.categoryKey}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Homepage Row
-                      </label>
-                      <select
-                        value={isFlashSale ? 'flash-sale' : category}
-                        onChange={(e) => {
-                          const val = e.target.value as SectionCategory;
-                          setCategory(val);
-                          if (val === 'flash-sale') setIsFlashSale(true);
-                          else setIsFlashSale(false);
-                        }}
-                        className="w-full h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold focus:outline-none focus:border-[#111827]"
-                      >
-                        {CATEGORY_OPTIONS.map((c) => (
-                          <option key={c.value} value={c.value}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Brand</label>
-                      <input
-                        type="text"
-                        value={brand}
-                        onChange={(e) => setBrand(e.target.value)}
-                        placeholder="e.g., DeshiLoom / Xiaomi"
-                        className="w-full h-9 px-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Price (৳) <span className="text-[#E11D48]">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={price}
-                        onChange={(e) => handlePriceOrOldChange(e.target.value, oldPrice)}
-                        placeholder="1890"
-                        className="w-full h-9 px-2.5 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Old Price (৳)
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={oldPrice}
-                        onChange={(e) => handlePriceOrOldChange(price, e.target.value)}
-                        placeholder="2650"
-                        className="w-full h-9 px-2.5 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Discount %
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={95}
-                        value={discountPercent}
-                        onChange={(e) => setDiscountPercent(e.target.value)}
-                        placeholder="25"
-                        className="w-full h-9 px-2.5 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Warranty / Policy
-                      </label>
-                      <input
-                        type="text"
-                        value={warranty}
-                        onChange={(e) => setWarranty(e.target.value)}
-                        placeholder="7D Size Exchange"
-                        className="w-full h-9 px-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Stock Qty <span className="text-[#E11D48]">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={stockQty}
-                        onChange={(e) => setStockQty(e.target.value)}
-                        placeholder="15"
-                        className="w-full h-9 px-3 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Category-Specific Sizes & Color/Variant Attributes */}
-                  <div className="space-y-2 rounded-xl border border-gray-200/80 bg-[#FAFAFB] p-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                        Colors / Variants{' '}
-                        <span className="text-gray-400 font-normal">(comma separated)</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={variantsInput}
-                        onChange={(e) => setVariantsInput(e.target.value)}
-                        placeholder="e.g., Midnight Navy, Ivory Cream"
-                        className="w-full h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-xs focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[11px] font-bold text-gray-700">
-                          Sizes / Pack{' '}
-                          <span className="text-gray-400 font-normal">(optional)</span>
-                        </label>
-                        <div className="flex flex-wrap gap-1">
-                          {QUICK_SIZE_CHIPS.map((chip) => {
-                            const active = parseCsvTokens(sizesInput).includes(chip);
-                            return (
-                              <button
-                                key={chip}
-                                type="button"
-                                onClick={() => toggleCreateSizeChip(chip)}
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                                  active
-                                    ? 'bg-[#E11D48] text-white border-[#E11D48]'
-                                    : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
-                                }`}
-                              >
-                                {chip}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <input
-                        type="text"
-                        value={sizesInput}
-                        onChange={(e) => setSizesInput(e.target.value)}
-                        placeholder="e.g., S, M, L, XL or 500g Jar, 1kg Jar"
-                        className="w-full h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-xs focus:outline-none focus:border-[#111827]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Flash Sale Toggle */}
-                  <label className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-gray-200 bg-[#FAFAFB] cursor-pointer">
-                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#111111]">
-                      <i className="fa-solid fa-bolt text-[#E11D48]" aria-hidden="true" />
-                      <span>Feature in Flash Sale</span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={isFlashSale}
-                      onChange={(e) => setIsFlashSale(e.target.checked)}
-                      className="w-4 h-4 accent-[#E11D48] cursor-pointer"
-                    />
-                  </label>
-
-                  {/* Image URL or Direct Image File Upload */}
-                  <div className="space-y-2">
-                    <label className="block text-xs font-bold text-gray-700">
-                      Product Image{' '}
-                      <span className="text-gray-400 font-normal">(URL or File Upload)</span>
-                    </label>
-                    <input
-                      type="url"
-                      value={imageUrl.startsWith('data:') ? '' : imageUrl}
-                      onChange={(e) => setImageUrl(e.target.value)}
-                      placeholder="https://example.com/product.jpg"
-                      className="w-full h-9 px-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                    />
-                    <div className="flex items-center gap-2">
-                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-dashed border-gray-300 hover:border-[#E11D48] bg-[#FAFAFB] text-xs font-bold text-gray-700 hover:text-[#E11D48] cursor-pointer transition-colors">
-                        <i className="fa-solid fa-cloud-arrow-up text-xs" aria-hidden="true" />
-                        <span>Upload Image File</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          onChange={(e) =>
-                            readImageFileAsDataUrl(e.target.files?.[0], (url) =>
-                              setImageUrl(url)
-                            )
-                          }
-                        />
-                      </label>
-                      {imageUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setImageUrl('')}
-                          className="h-9 px-2.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-500 hover:text-[#E11D48] cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                    {imageUrl && (
-                      <div className="p-2 rounded-xl border border-gray-200 bg-gray-50 flex items-center gap-3">
-                        <img
-                          src={imageUrl}
-                          alt="Product preview"
-                          referrerPolicy="no-referrer"
-                          onError={handleImageFallbackError}
-                          className="w-12 h-12 rounded-lg object-contain bg-white border border-gray-100 p-1"
-                        />
-                        <span className="text-[11px] font-semibold text-gray-600 truncate">
-                          Image preview ready
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {formFeedback && (
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg">
-                      <i className="fa-solid fa-circle-check text-sm shrink-0" aria-hidden="true" />
-                      <span>{formFeedback}</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold transition-colors cursor-pointer"
-                  >
-                    Add Product to Storefront
-                  </button>
-                </form>
-              </section>
-
-              {/* Right: Storefront Inventory CRUD List */}
-              <section className="xl:col-span-8 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs">
-                <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-sm font-extrabold text-[#111111]">
-                    Storefront Inventory ({filteredProducts.length})
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setLowStockOnly((prev) => !prev)}
-                      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                        lowStockOnly
-                          ? 'bg-[#E11D48] text-white border-[#E11D48]'
-                          : 'bg-rose-50 text-[#E11D48] border-rose-200 hover:border-[#E11D48]'
-                      }`}
-                    >
-                      <i className="fa-solid fa-triangle-exclamation text-[11px]" aria-hidden="true" />
-                      <span>Low Stock ({lowStockProducts.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFlashOnly((prev) => !prev)}
-                      className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                        flashOnly
-                          ? 'bg-[#111827] text-white border-[#111827]'
-                          : 'bg-white text-gray-700 border-gray-200 hover:border-[#111827]'
-                      }`}
-                    >
-                      <i className="fa-solid fa-bolt text-[11px] text-[#E11D48]" aria-hidden="true" />
-                      <span>Flash Sale</span>
-                    </button>
-                    <input
-                      type="text"
-                      value={productSearch}
-                      onChange={(e) => setProductSearch(e.target.value)}
-                      placeholder="Filter catalog..."
-                      className="h-8 px-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                    />
-                    {isSupabaseConnected && !isProductsDbEmpty && (
-                      <button
-                        type="button"
-                        onClick={() => void seedDemoProducts()}
-                        disabled={isSeedingProducts}
-                        title="Upsert demo products into Supabase"
-                        className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-[#E11D48] hover:text-white hover:border-[#E11D48] text-[11px] font-bold text-[#E11D48] transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        <i
-                          className={`fa-solid ${
-                            isSeedingProducts ? 'fa-spinner fa-spin' : 'fa-database'
-                          } text-[11px]`}
-                          aria-hidden="true"
-                        />
-                        <span>Seed Demo Products to Database</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onResetCatalog}
-                      title="Restore default catalog"
-                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-gray-200 hover:border-gray-400 text-[11px] font-bold text-gray-600 cursor-pointer"
-                    >
-                      <i className="fa-solid fa-rotate-left text-[11px]" aria-hidden="true" />
-                      <span>Reset</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="divide-y divide-gray-100 max-h-[680px] overflow-y-auto">
-                  {filteredProducts.length === 0 ? (
-                    <div className="p-10 text-center space-y-2">
-                      <p className="text-sm font-bold text-[#111111]">
-                        No matching inventory items
-                      </p>
-                      {(lowStockOnly || flashOnly || productSearch) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLowStockOnly(false);
-                            setFlashOnly(false);
-                            setProductSearch('');
-                          }}
-                          className="text-xs font-bold text-[#E11D48] hover:underline cursor-pointer"
-                        >
-                          Show all products
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    filteredProducts.map((product) => {
-                      const isOut = product.stock <= 0;
-                      const isLow = product.stock > 0 && product.stock < 5;
-                      const isEditing = editingProductId === product.id;
-
-                      return (
-                        <div
-                          key={product.id}
-                          className={`px-4 sm:px-5 py-3.5 space-y-3 ${
-                            isOut
-                              ? 'bg-rose-50/40'
-                              : isLow
-                              ? 'bg-amber-50/30 hover:bg-rose-50/30'
-                              : 'hover:bg-[#FAFAFB]'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <div className="w-12 h-12 rounded-lg bg-gray-50 p-1 border border-gray-100 flex items-center justify-center shrink-0 overflow-hidden">
-                                <ProductVisual
-                                  type={product.visualType}
-                                  accentColor={product.accentColor}
-                                  secondaryColor={product.secondaryColor}
-                                  brand={product.brand}
-                                  imageUrl={product.imageUrl}
-                                  name={product.name}
-                                  className="w-full h-full"
-                                />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <p className="text-xs font-bold text-[#111111] truncate max-w-[230px]">
-                                    {product.name}
-                                  </p>
-                                  {product.section === 'flash-sale' && (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold whitespace-nowrap">
-                                      Flash Sale
-                                    </span>
-                                  )}
-                                  {isOut ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#E11D48] text-white text-[10px] font-extrabold whitespace-nowrap">
-                                      Out of Stock
-                                    </span>
-                                  ) : isLow ? (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-[#E11D48] text-[10px] font-extrabold whitespace-nowrap">
-                                      <i
-                                        className="fa-solid fa-triangle-exclamation text-[10px]"
-                                        aria-hidden="true"
-                                      />
-                                      Low Stock · {product.stock} left
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <p className="text-[11px] text-gray-500">
-                                  {product.section} · {product.brand} · {product.warranty}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
-                              {/* Quick Stock Stepper */}
-                              <div className="flex items-center gap-1.5">
-                                <div className="inline-flex items-center border border-gray-200 rounded-lg bg-white">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdateProductStock(
-                                        product.id,
-                                        Math.max(0, product.stock - 1)
-                                      )
-                                    }
-                                    aria-label={`Decrease stock for ${product.name}`}
-                                    className="w-7 h-7 flex items-center justify-center text-gray-600 hover:bg-gray-100 rounded-l-lg cursor-pointer"
-                                  >
-                                    <i className="fa-solid fa-minus text-[11px]" aria-hidden="true" />
-                                  </button>
-                                  <span
-                                    className={`w-8 text-center text-xs font-extrabold tabular-nums ${
-                                      isOut || isLow ? 'text-[#E11D48]' : 'text-[#111111]'
-                                    }`}
-                                  >
-                                    {product.stock}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdateProductStock(product.id, product.stock + 1)
-                                    }
-                                    aria-label={`Increase stock for ${product.name}`}
-                                    className="w-7 h-7 flex items-center justify-center text-gray-600 hover:bg-gray-100 rounded-r-lg cursor-pointer"
-                                  >
-                                    <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />
-                                  </button>
-                                </div>
-                                {(isOut || isLow) && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdateProductStock(product.id, product.stock + 5)
-                                    }
-                                    className="px-2 py-1 rounded-md bg-[#111827] hover:bg-[#E11D48] text-white text-[10px] font-bold transition-colors cursor-pointer"
-                                  >
-                                    +5
-                                  </button>
-                                )}
-                              </div>
-
-                              <div className="text-right min-w-[70px]">
-                                <p className="text-xs font-extrabold text-[#111111] tabular-nums">
-                                  {formatBDT(product.price)}
-                                </p>
-                                <p className="text-[10px] text-gray-400 line-through tabular-nums">
-                                  {formatBDT(product.originalPrice)} (-{product.discountPercent}%)
-                                </p>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  isEditing
-                                    ? setEditingProductId(null)
-                                    : startEditingProduct(product)
-                                }
-                                aria-label={`Edit ${product.name}`}
-                                className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                                  isEditing
-                                    ? 'bg-[#111827] text-white'
-                                    : 'text-gray-500 hover:text-[#111111] hover:bg-gray-100'
-                                }`}
-                              >
-                                <i className="fa-solid fa-pen-to-square text-sm" aria-hidden="true" />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => onDeleteProduct(product.id)}
-                                aria-label={`Delete ${product.name}`}
-                                className="p-2 rounded-lg text-gray-400 hover:text-[#E11D48] hover:bg-rose-50 transition-colors cursor-pointer"
-                              >
-                                <i className="fa-solid fa-trash-can text-sm" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Inline Product Editor */}
-                          {isEditing && (
-                            <div className="rounded-xl border border-gray-200 bg-white p-3.5 space-y-3">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                                <div className="sm:col-span-2">
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Product Title
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={editTitle}
-                                    onChange={(e) => setEditTitle(e.target.value)}
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Price (৳)
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    value={editPrice}
-                                    onChange={(e) => setEditPrice(e.target.value)}
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Old Price (৳)
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    value={editOldPrice}
-                                    onChange={(e) => setEditOldPrice(e.target.value)}
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-                                <div>
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Stock Qty
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    value={editStock}
-                                    onChange={(e) => setEditStock(e.target.value)}
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs font-mono-num focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Warranty
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={editWarranty}
-                                    onChange={(e) => setEditWarranty(e.target.value)}
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                                <label className="h-8 px-2.5 rounded-lg border border-gray-200 bg-[#FAFAFB] flex items-center justify-between text-xs font-bold text-[#111111] cursor-pointer">
-                                  <span>Flash Sale</span>
-                                  <input
-                                    type="checkbox"
-                                    checked={editFlashSale}
-                                    onChange={(e) => setEditFlashSale(e.target.checked)}
-                                    className="accent-[#E11D48]"
-                                  />
-                                </label>
-                              </div>
-
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <div>
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Colors / Variants (comma separated)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={editVariantsInput}
-                                    onChange={(e) => setEditVariantsInput(e.target.value)}
-                                    placeholder="Black, Crimson Red"
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="block text-[10px] font-bold text-gray-500 mb-1">
-                                    Sizes / Pack (comma separated)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={editSizesInput}
-                                    onChange={(e) => setEditSizesInput(e.target.value)}
-                                    placeholder="S, M, L, XL"
-                                    className="w-full h-8 px-2.5 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                                  <input
-                                    type="url"
-                                    value={editImageUrl.startsWith('data:') ? '' : editImageUrl}
-                                    onChange={(e) => setEditImageUrl(e.target.value)}
-                                    placeholder="Image URL (optional)"
-                                    className="flex-1 h-8 px-2.5 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
-                                  />
-                                  <label className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-gray-200 hover:border-[#E11D48] text-[11px] font-bold text-gray-700 cursor-pointer">
-                                    <i className="fa-solid fa-upload text-[10px]" aria-hidden="true" />
-                                    <span>Upload</span>
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      className="sr-only"
-                                      onChange={(e) =>
-                                        readImageFileAsDataUrl(e.target.files?.[0], (url) =>
-                                          setEditImageUrl(url)
-                                        )
-                                      }
-                                    />
-                                  </label>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingProductId(null)}
-                                    className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-100 cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => saveInlineProductEdit(product)}
-                                    className="px-3.5 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold cursor-pointer"
-                                  >
-                                    Save Changes
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </section>
-              </div>
-            </div>
+            <AdminProductsPanel
+              products={products}
+              focus={productFocus}
+              onAddProduct={onAddProduct}
+              onUpdateProduct={onUpdateProduct}
+              onUpdateProductStock={onUpdateProductStock}
+              onDeleteProduct={onDeleteProduct}
+              onResetCatalog={onResetCatalog}
+              isProductsDbEmpty={isProductsDbEmpty}
+              isSeedingProducts={isSeedingProducts}
+              isSupabaseConnected={isSupabaseConnected}
+              onSeedDemo={() => void seedDemoProducts()}
+              defaultBrand={settings.storeName || 'AmarMart'}
+            />
           )}
 
           {/* ==================== TAB 4: STORE SETTINGS ==================== */}
@@ -2411,6 +1542,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* ==================== TAB: PAYMENT GATEWAYS (standalone page) ==================== */}
           {activeTab === 'payment' && <AdminPaymentGatewaysPanel />}
+
+          {/* ==================== TAB: STORE PAGES ==================== */}
+          {activeTab === 'pages' && (
+            <AdminPagesPanel pages={appearance.pages} onChangePages={updatePages} />
+          )}
 
           {/* ==================== TAB 5: APPEARANCE CUSTOMIZER ==================== */}
           {activeTab === 'appearance' && (
