@@ -10,8 +10,11 @@ interface ProductCardProps {
   onToggleWishlist: (productId: string) => void;
   onToggleCompare?: (product: Product) => void;
   onAddToCart: (product: Product) => void;
+  /** Kept for callers that open the full details modal. The card itself no longer uses it. */
   onQuickView: (product: Product) => void;
   onQuickPreview?: (product: Product) => void;
+  /** Opens the dedicated product page at /product/:slug. Used by the title and image links. */
+  onOpenProductPage?: (product: Product) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -21,8 +24,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onToggleWishlist,
   onToggleCompare,
   onAddToCart,
-  onQuickView,
   onQuickPreview,
+  onOpenProductPage,
 }) => {
   const [justAdded, setJustAdded] = useState(false);
   const savings = product.originalPrice - product.price;
@@ -36,9 +39,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     window.setTimeout(() => setJustAdded(false), 1100);
   };
 
+  // Title and image navigate to the product page. A plain click is handled in-app so the
+  // page changes without a reload; modified clicks (new tab, middle click) use the real href.
+  const handleOpenPage = (e: React.MouseEvent) => {
+    if (!onOpenProductPage || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onOpenProductPage(product);
+  };
+
+  const productHref = `/product/${product.slug ?? product.id}`;
+
   return (
     <article
-      onClick={() => onQuickView(product)}
       className={`group relative bg-white dark:bg-[#141417] rounded-lg border p-3 sm:p-3.5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.45)] ${
         isCompared
           ? 'border-[#BE185D] dark:border-[#F43F5E] ring-1 ring-[#BE185D]/30 dark:ring-[#F43F5E]/30'
@@ -82,8 +94,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
       {/* Clean Aspect-Square Image Stage with Smooth Zoom & Utility Controls */}
       <div className="relative aspect-square bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A] p-4 rounded-md mb-3 flex items-center justify-center overflow-hidden">
+        <a
+          href={productHref}
+          onClick={handleOpenPage}
+          aria-label={`View ${product.name}`}
+          className="absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:outline-none"
+        />
         <div
-          className={`w-full h-full flex items-center justify-center transition-transform duration-300 ease-out group-hover:scale-105 ${
+          className={`relative pointer-events-none w-full h-full flex items-center justify-center transition-transform duration-300 ease-out group-hover:scale-105 ${
             isOutOfStock ? 'opacity-50 grayscale' : ''
           }`}
         >
@@ -107,7 +125,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Quick View (Eye) & Compare Toggle Controls */}
-        <div className="absolute right-2 bottom-2 flex items-center gap-1">
+        <div className="absolute right-2 bottom-2 z-10 flex items-center gap-1">
           {onQuickPreview && (
             <button
               type="button"
@@ -149,8 +167,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#52525B] dark:text-zinc-400 truncate mb-0.5">
             {product.brand}
           </p>
-          <h3 className="text-[13px] sm:text-sm font-semibold text-[#111111] dark:text-white leading-[1.25rem] line-clamp-2 min-h-[2.5rem] group-hover:text-[#BE185D] dark:group-hover:text-[#F43F5E] transition-colors">
-            {product.name}
+          <h3 className="text-[13px] sm:text-sm font-semibold text-[#111111] dark:text-white leading-[1.25rem] line-clamp-2 min-h-[2.5rem]">
+            <a
+              href={productHref}
+              onClick={handleOpenPage}
+              className="rounded-sm underline-offset-2 hover:underline hover:text-[#BE185D] dark:hover:text-[#F43F5E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] transition-colors"
+            >
+              {product.name}
+            </a>
           </h3>
         </div>
 

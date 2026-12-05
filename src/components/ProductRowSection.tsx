@@ -16,6 +16,7 @@ interface ProductRowSectionProps {
   onAddToCart: (product: Product) => void;
   onQuickView: (product: Product) => void;
   onQuickPreview: (product: Product) => void;
+  onOpenProductPage: (product: Product) => void;
   onSeeAll: (categoryKey: string, label: string) => void;
 }
 
@@ -33,6 +34,7 @@ export const ProductRowSection: React.FC<ProductRowSectionProps> = ({
   onAddToCart,
   onQuickView,
   onQuickPreview,
+  onOpenProductPage,
   onSeeAll,
 }) => {
   const [selectedTab, setSelectedTab] = useState<string>('All');
@@ -103,6 +105,7 @@ export const ProductRowSection: React.FC<ProductRowSectionProps> = ({
               onAddToCart={onAddToCart}
               onQuickView={onQuickView}
               onQuickPreview={onQuickPreview}
+              onOpenProductPage={onOpenProductPage}
             />
           ))}
         </div>

@@ -30,7 +30,7 @@ interface AdminDashboardProps {
   onBackToStore: () => void;
 }
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'payment' | 'pages' | 'appearance' | 'settings';
+type AdminTab = 'overview' | 'orders' | 'products' | 'customers' | 'payment' | 'pages' | 'appearance' | 'settings';
 
 const TAB_META: Record<AdminTab, { title: string; subtitle: string; iconClass: string }> = {
   overview: {
@@ -495,6 +495,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       iconClass: 'fa-solid fa-boxes-stacked',
       badge: lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
       badgeTone: 'rose',
+    },
+    {
+      id: 'customers',
+      label: 'Customers',
+      iconClass: 'fa-solid fa-users',
     },
     {
       id: 'payment',

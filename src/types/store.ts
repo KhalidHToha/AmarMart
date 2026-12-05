@@ -130,6 +130,8 @@ export interface PaymentGateway {
 
 export interface OrderConfirmation {
   orderId: string;
+  /** Set when the order was placed by a logged-in customer. Guest orders leave it undefined. */
+  customerId?: string;
   customerName: string;
   phone: string;
   address: string;
@@ -155,9 +157,32 @@ export interface OrderConfirmation {
   createdAtIso?: string;
 }
 
+/** Legacy name+phone session. Kept as the shape of the logged-in customer in the UI. */
 export interface UserSession {
   name: string;
   phone: string;
+}
+
+/** Tabs of the customer account area at /account. */
+export type AccountTab = 'profile' | 'orders' | 'wishlist';
+
+/** A registered customer account as the storefront sees it. Never contains a password. */
+export interface CustomerAccount {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  avatarUrl: string | null;
+  district: string;
+  address: string;
+  isBlocked: boolean;
+  createdAt: string;
+}
+
+/** Admin view of a customer, with order totals computed in the database. */
+export interface AdminCustomerRow extends CustomerAccount {
+  orderCount: number;
+  totalSpent: number;
 }
 
 export interface StoreSettings {

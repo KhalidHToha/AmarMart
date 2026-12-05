@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { FEATURED_CATEGORIES, formatBDT } from '../data/catalog';
-import { Product, UserSession } from '../types/store';
+import { AccountTab, Product, UserSession } from '../types/store';
 
 interface NavbarProps {
   products: Product[];
@@ -21,7 +21,116 @@ interface NavbarProps {
   onApplySearch: (query: string) => void;
   /** Opens a published store page by its slug. */
   onOpenPage: (slug: string) => void;
+  /** Opens the customer account area at /account on the given tab. */
+  onOpenAccount: (tab: AccountTab) => void;
 }
+
+
+
+/** Avatar photo, or the customer's initials on a neutral tile. */
+const Avatar: React.FC<{ name: string; avatarUrl: string | null; size: 'sm' | 'md' }> = ({ name, avatarUrl, size }) => {
+  const dim = size === 'sm' ? 'w-7 h-7 text-[10px]' : 'w-9 h-9 text-xs';
+  const initials = name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+  return (
+    <span className={`${dim} rounded-full bg-[#111827] text-white font-extrabold flex items-center justify-center overflow-hidden shrink-0`}>
+      {avatarUrl ? (
+        <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+      ) : (
+        <span aria-hidden="true">{initials || 'AM'}</span>
+      )}
+    </span>
+  );
+};
+
+/**
+ * Signed-in account menu: avatar + name trigger, and a dropdown with My Profile, My Orders,
+ * Wishlist, and Logout. Opens on click (works on touch), closes on outside click or Escape.
+ */
+const AccountMenu: React.FC<{
+  name: string;
+  avatarUrl: string | null;
+  onOpenAccount: (tab: AccountTab) => void;
+  onOpenWishlist: () => void;
+  onLogout: () => void;
+}> = ({ name, avatarUrl, onOpenAccount, onOpenWishlist, onLogout }) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const first = name.split(' ')[0] || name;
+  const item =
+    'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-xs font-semibold text-[#111111] dark:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#09090B] cursor-pointer';
+
+  return (
+    <div ref={rootRef} className="relative md:pl-2 md:border-l md:border-[#E4E4E7] dark:md:border-[#27272A]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu for ${name}`}
+        className="flex items-center gap-2 min-h-[42px] pl-1 pr-2 py-1 rounded-lg hover:bg-[#FAF8F9] dark:hover:bg-[#141417] cursor-pointer"
+      >
+        <Avatar name={name} avatarUrl={avatarUrl} size="sm" />
+        <span className="hidden md:inline text-xs font-bold text-[#111111] dark:text-white max-w-[90px] truncate">{name}</span>
+        <span className="md:hidden text-[11px] font-bold text-[#111111] dark:text-white max-w-[56px] truncate">{first}</span>
+        <i className={`fa-solid fa-chevron-down text-[9px] text-[#52525B] dark:text-[#A1A1AA] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-2 w-56 z-50 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-1.5"
+        >
+          <div className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#E4E4E7] dark:border-[#27272A] mb-1">
+            <Avatar name={name} avatarUrl={avatarUrl} size="md" />
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[#111111] dark:text-white truncate">{name}</p>
+              <p className="text-[11px] text-[#52525B] dark:text-[#A1A1AA]">Signed in</p>
+            </div>
+          </div>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onOpenAccount('profile'); }}>
+            <i className="fa-solid fa-user-pen w-4 text-center text-[#BE185D] dark:text-[#F43F5E]" aria-hidden="true" />
+            My Profile
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onOpenAccount('orders'); }}>
+            <i className="fa-solid fa-box w-4 text-center text-[#BE185D] dark:text-[#F43F5E]" aria-hidden="true" />
+            My Orders
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onOpenWishlist(); }}>
+            <i className="fa-solid fa-heart w-4 text-center text-[#BE185D] dark:text-[#F43F5E]" aria-hidden="true" />
+            Wishlist
+          </button>
+          <div className="my-1 border-t border-[#E4E4E7] dark:border-[#27272A]" />
+          <button type="button" role="menuitem" className={`${item} text-[#E11D48]`} onClick={() => { setOpen(false); onLogout(); }}>
+            <i className="fa-solid fa-right-from-bracket w-4 text-center" aria-hidden="true" />
+            Logout
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /** Order for the mobile "Help & Policies" group: core pages first, then custom pages. */
 const CORE_PAGE_ORDER = ['about-us', 'return-policy', 'privacy-policy', 'terms'];
@@ -120,6 +229,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTrackOrder,
   onOpenAuth,
   onLogout,
+  onOpenAccount,
   onNavigateHome,
   onNavigateSection,
   onSelectNavCategory,
@@ -128,7 +238,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onApplySearch,
   onOpenPage,
 }) => {
-  const { settings, appearance, theme, toggleTheme } = useStore();
+  const { settings, appearance, theme, toggleTheme, customer } = useStore();
   const [searchFocused, setSearchFocused] = useState(false);
 
   // Published pages in a stable order: core policies first, then any custom pages.
@@ -381,28 +491,20 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </button>
 
-            {/* 3. Compact Login / Account Button */}
+            {/* 3. Account: guest Login button, or the signed-in account menu */}
             {user ? (
-              <div className="flex items-center gap-1.5 md:pl-2 md:border-l md:border-[#E4E4E7] dark:md:border-[#27272A]">
-                <span className="text-xs font-bold text-[#111111] dark:text-white hidden md:inline max-w-[90px] truncate">
-                  {user.name}
-                </span>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  title="Logout"
-                  aria-label="Logout"
-                  className="min-h-[42px] px-2.5 py-1.5 md:p-2 rounded-lg bg-[#FAF8F9] dark:bg-[#141417] md:bg-transparent dark:md:bg-transparent text-[#111111] dark:text-zinc-300 md:text-[#52525B] dark:md:text-zinc-400 hover:text-[#BE185D] dark:hover:text-[#F43F5E] hover:bg-[#FCE7F3] dark:hover:bg-[#27272A] transition-all active:scale-[0.98] cursor-pointer text-[11px] font-bold flex items-center gap-1"
-                >
-                  <i className="fa-solid fa-right-from-bracket text-xs md:text-sm" aria-hidden="true" />
-                  <span className="md:hidden max-w-[56px] truncate">{user.name.split(' ')[0]}</span>
-                </button>
-              </div>
+              <AccountMenu
+                name={user.name}
+                avatarUrl={customer?.avatarUrl ?? null}
+                onOpenAccount={onOpenAccount}
+                onOpenWishlist={onOpenWishlist}
+                onLogout={onLogout}
+              />
             ) : (
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="flex items-center gap-1.5 min-h-[42px] px-3 md:px-4 py-1.5 rounded-lg bg-[#0D0D0D] dark:bg-white hover:bg-[#9D174D] dark:hover:bg-[#F43F5E] text-white dark:text-[#09090B] dark:hover:text-white text-[11px] md:text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 min-h-[42px] px-3 md:px-4 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-[11px] md:text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <i className="fa-solid fa-user text-[11px] md:text-xs" aria-hidden="true" />
                 <span>Login</span>

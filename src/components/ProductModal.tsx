@@ -14,12 +14,12 @@ interface ProductModalProps {
   onBuyNow: (product: Product, variant?: string, quantity?: number) => void;
 }
 
-interface ColorOption {
+export interface ColorOption {
   label: string;
   hex: string;
 }
 
-interface TierOption {
+export interface TierOption {
   label: string;
   priceDelta: number;
 }
@@ -73,7 +73,7 @@ const inferSwatchHex = (name: string, fallback: string): string => {
   return fallback;
 };
 
-const getColorOptions = (product: Product): ColorOption[] => {
+export const getColorOptions = (product: Product): ColorOption[] => {
   const fromProduct = (product.variants || []).map((v) => ({
     label: v,
     hex: inferSwatchHex(v, product.accentColor),
@@ -86,7 +86,7 @@ const getColorOptions = (product: Product): ColorOption[] => {
   return [{ label: 'Standard Edition', hex: product.accentColor || '#111111' }];
 };
 
-const getTierOptions = (product: Product): { labelTitle: string; options: TierOption[] } | null => {
+export const getTierOptions = (product: Product): { labelTitle: string; options: TierOption[] } | null => {
   if (product.sizes && product.sizes.length > 0) {
     const isGrocery =
       product.categoryKey === 'organic-grocery' ||

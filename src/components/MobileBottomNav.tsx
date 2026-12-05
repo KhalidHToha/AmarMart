@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { FEATURED_CATEGORIES } from '../data/catalog';
-import { CategoryTile } from '../types/store';
+import { AccountTab, CategoryTile, CustomerAccount } from '../types/store';
 
 interface MobileBottomNavProps {
-  activeTab: 'home' | 'categories' | 'cart' | 'track' | 'wishlist';
+  activeTab: 'home' | 'categories' | 'cart' | 'account' | 'wishlist';
   cartCount: number;
   wishlistCount: number;
+  /** Logged-in customer, or null for guests. */
+  customer: CustomerAccount | null;
   onGoHome: () => void;
   onSelectCategory: (tile: CategoryTile) => void;
   onOpenCart: () => void;
-  onOpenTrackOrder: () => void;
+  onOpenLogin: () => void;
+  onOpenAccount: (tab: AccountTab) => void;
   onOpenWishlist: () => void;
 }
 
@@ -17,10 +20,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   cartCount,
   wishlistCount,
+  customer,
   onGoHome,
   onSelectCategory,
   onOpenCart,
-  onOpenTrackOrder,
+  onOpenLogin,
+  onOpenAccount,
   onOpenWishlist,
 }) => {
   const [categoriesSheetOpen, setCategoriesSheetOpen] = useState(false);
@@ -152,21 +157,33 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             </span>
           </button>
 
-          {/* 4. Track Order */}
+          {/* 4. Account: login for guests, account area for customers */}
           <button
             type="button"
             onClick={() => {
               setCategoriesSheetOpen(false);
-              onOpenTrackOrder();
+              if (customer) onOpenAccount('profile');
+              else onOpenLogin();
             }}
+            aria-label={customer ? `My account (${customer.name})` : 'Log in'}
             className={`flex flex-col items-center justify-center gap-1 min-h-[44px] active:scale-95 transition-all cursor-pointer ${
-              activeTab === 'track'
+              activeTab === 'account'
                 ? 'text-[#BE185D] dark:text-[#F43F5E]'
                 : 'text-[#52525B] dark:text-zinc-400 hover:text-[#111111] dark:hover:text-white'
             }`}
           >
-            <i className="fa-solid fa-truck-fast text-[17px] leading-none" aria-hidden="true" />
-            <span className="text-[11px] font-semibold leading-none">Track</span>
+            {customer ? (
+              <span className="w-[18px] h-[18px] rounded-full bg-[#111827] text-white text-[9px] font-extrabold flex items-center justify-center overflow-hidden">
+                {customer.avatarUrl ? (
+                  <img src={customer.avatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                ) : (
+                  customer.name.trim().charAt(0).toUpperCase() || 'A'
+                )}
+              </span>
+            ) : (
+              <i className="fa-solid fa-user text-[17px] leading-none" aria-hidden="true" />
+            )}
+            <span className="text-[11px] font-semibold leading-none">{customer ? 'Account' : 'Login'}</span>
           </button>
 
           {/* 5. Wishlist */}

@@ -22,7 +22,9 @@ import { WishlistDrawer } from './components/WishlistDrawer';
 import { useStore } from './context/StoreContext';
 import { FEATURED_CATEGORIES } from './data/catalog';
 import { CustomPageView } from './components/CustomPageView';
-import { CategoryTile, HomepageSectionKey, Product } from './types/store';
+import { SingleProductPage } from './components/SingleProductPage';
+import { CustomerAccountPage } from './components/CustomerAccountPage';
+import { AccountTab, CategoryTile, HomepageSectionKey, Product } from './types/store';
 
 interface ActiveCategoryFilter {
   key: string;
@@ -30,7 +32,13 @@ interface ActiveCategoryFilter {
   initialBrand?: string;
 }
 
-type AppRoute = 'home' | 'checkout' | 'admin' | 'page';
+type AppRoute = 'home' | 'checkout' | 'admin' | 'page' | 'product' | 'account' | 'account-login';
+
+/** Customer account tab from the URL query (?tab=profile|orders|wishlist). */
+const accountTabFromSearch = (search: string): AccountTab => {
+  const tab = new URLSearchParams(search).get('tab');
+  return tab === 'orders' || tab === 'wishlist' ? tab : 'profile';
+};
 
 /** Returns the slug for /page/:slug, or null when the path is not a store page. */
 const pageSlugFromPath = (pathname: string): string | null => {
@@ -38,10 +46,20 @@ const pageSlugFromPath = (pathname: string): string | null => {
   return match ? match[1].toLowerCase() : null;
 };
 
+/** Returns the key (slug or ID) for /product/:key, or null when the path is not a product page. */
+const productKeyFromPath = (pathname: string): string | null => {
+  const match = pathname.match(/^\/product\/([a-z0-9_-]+)\/?$/i);
+  return match ? match[1] : null;
+};
+
 const resolveRouteFromPath = (pathname: string): AppRoute => {
-  if (pathname === '/checkout') return 'checkout';
-  if (pathname === '/admin') return 'admin';
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/checkout') return 'checkout';
+  if (clean === '/admin') return 'admin';
+  if (clean === '/account/login') return 'account-login';
+  if (clean === '/account') return 'account';
   if (pageSlugFromPath(pathname)) return 'page';
+  if (productKeyFromPath(pathname)) return 'product';
   return 'home';
 };
 
@@ -53,12 +71,13 @@ export default function App() {
     wishlistIds,
     compareIds,
     user,
+    customer,
     settings,
     appearance,
     toastMessage,
     showToast,
     dismissToast,
-    setUser,
+    logoutCustomerAccount,
     addToCart,
     updateCartQty,
     removeCartItem,
@@ -85,6 +104,14 @@ export default function App() {
   const [pageSlug, setPageSlug] = useState<string | null>(() =>
     pageSlugFromPath(window.location.pathname)
   );
+  // Slug or ID of the open product page (only meaningful when route === 'product').
+  const [productKey, setProductKey] = useState<string | null>(() =>
+    productKeyFromPath(window.location.pathname)
+  );
+  // Active tab of the customer account area (only meaningful when route === 'account').
+  const [accountTab, setAccountTab] = useState<AccountTab>(() =>
+    accountTabFromSearch(window.location.search)
+  );
   const [activeCategory, setActiveCategory] = useState<ActiveCategoryFilter | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
@@ -99,6 +126,10 @@ export default function App() {
     const onPopState = () => {
       setRoute(resolveRouteFromPath(window.location.pathname));
       setPageSlug(pageSlugFromPath(window.location.pathname));
+      setProductKey(productKeyFromPath(window.location.pathname));
+      setAccountTab(accountTabFromSearch(window.location.search));
+      // Back from /account/login closes the modal; forward into it reopens it.
+      setAuthOpen(window.location.pathname === '/account/login');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -111,12 +142,22 @@ export default function App() {
 
   const navigateTo = (target: AppRoute) => {
     const targetPath =
-      target === 'checkout' ? '/checkout' : target === 'admin' ? '/admin' : '/';
+      target === 'checkout'
+        ? '/checkout'
+        : target === 'admin'
+        ? '/admin'
+        : target === 'account'
+        ? '/account'
+        : target === 'account-login'
+        ? '/account/login'
+        : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
     setRoute(target);
     setPageSlug(null);
+    setProductKey(null);
+    setAuthOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -128,8 +169,47 @@ export default function App() {
     }
     setActiveCategory(null);
     setPageSlug(slug);
+    setProductKey(null);
     setRoute('page');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  /** Opens the customer account at /account?tab=... (logged-in customers only). */
+  const openAccount = (tab: AccountTab) => {
+    const path = `/account?tab=${tab}`;
+    if (window.location.pathname + window.location.search !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setActiveCategory(null);
+    setAccountTab(tab);
+    setRoute('account');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  /** Opens the login/register view at /account/login. Shareable; closes back to the store. */
+  const openLoginPage = () => {
+    if (window.location.pathname !== '/account/login') {
+      window.history.pushState({}, '', '/account/login');
+    }
+    setAuthOpen(true);
+    setRoute('account-login');
+  };
+
+  /**
+   * Opens the dedicated product page at /product/:slug. The URL is pushed so it can be
+   * copied and shared, and Back returns to the listing the customer came from.
+   */
+  const openProductPage = (product: Product) => {
+    const key = product.slug ?? product.id;
+    const path = `/product/${key}`;
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setQuickViewProduct(null);
+    setQuickPreviewProduct(null);
+    setProductKey(key);
+    setRoute('product');
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const scrollToSection = (sectionId: string) => {
@@ -211,10 +291,10 @@ export default function App() {
 
   const totalCartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  const mobileActiveTab: 'home' | 'categories' | 'cart' | 'track' | 'wishlist' = cartOpen
+  const mobileActiveTab: 'home' | 'categories' | 'cart' | 'account' | 'wishlist' = cartOpen
     ? 'cart'
-    : trackOrderOpen
-    ? 'track'
+    : route === 'account' || route === 'account-login'
+    ? 'account'
     : wishlistOpen
     ? 'wishlist'
     : activeCategory
@@ -292,14 +372,7 @@ export default function App() {
       />
       
       {/* Auth Modal */}
-      <AuthModal
-        isOpen={authOpen}
-        onClose={() => setAuthOpen(false)}
-        onLogin={(session) => {
-          setUser(session);
-          showToast(`Welcome back, ${session.name}!`);
-        }}
-      />
+      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
       
     </>
   );
@@ -326,6 +399,134 @@ export default function App() {
     );
   }
 
+  if (route === 'product') {
+    return (
+      <div className="storefront-shell min-h-screen flex flex-col bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-[#FAFAFA] pb-20 md:pb-0 transition-colors">
+        <Navbar
+          products={storefrontProducts}
+          cartCount={totalCartCount}
+          wishlistCount={wishlistIds.length}
+          user={user}
+          searchQuery={searchQuery}
+          onOpenCart={() => setCartOpen(true)}
+          onOpenWishlist={() => setWishlistOpen(true)}
+          onOpenTrackOrder={() => setTrackOrderOpen(true)}
+          onOpenAuth={openLoginPage}
+          onOpenAccount={openAccount}
+          onLogout={logoutCustomerAccount}
+          onNavigateHome={() => {
+            setSearchQuery('');
+            setActiveCategory(null);
+            navigateTo('home');
+          }}
+          onNavigateSection={scrollToSection}
+          onSelectNavCategory={handleOpenCategory}
+          onSelectProduct={(p) => openProductPage(p)}
+          onApplySearch={(q) => {
+            setSearchQuery(q);
+            if (q.trim()) {
+              setActiveCategory(null);
+              navigateTo('home');
+            }
+          }}
+          onOpenPage={openStorePage}
+        />
+
+        <SingleProductPage
+          productKey={productKey}
+          products={storefrontProducts}
+          wishlistIds={wishlistIds}
+          compareIds={compareIds}
+          onToggleWishlist={toggleWishlist}
+          onToggleCompare={toggleCompare}
+          onAddToCart={addToCart}
+          onBuyNow={handleBuyNow}
+          onOpenProductPage={openProductPage}
+          onOpenCategory={handleOpenCategory}
+          onBackToHome={() => navigateTo('home')}
+          onQuickPreview={(p) => setQuickPreviewProduct(p)}
+        />
+
+        <Footer
+          onNavigateSection={scrollToSection}
+          onGoToCheckout={() => navigateTo('checkout')}
+          onOpenTrackOrder={() => setTrackOrderOpen(true)}
+          onOpenAdmin={() => navigateTo('admin')}
+          onOpenPage={openStorePage}
+        />
+
+        {storefrontOverlays}
+      </div>
+    );
+  }
+
+  if (route === 'account' || route === 'account-login') {
+    return (
+      <div className="storefront-shell min-h-screen flex flex-col bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-[#FAFAFA] pb-20 md:pb-0 transition-colors">
+        <Navbar
+          products={storefrontProducts}
+          cartCount={totalCartCount}
+          wishlistCount={wishlistIds.length}
+          user={user}
+          searchQuery={searchQuery}
+          onOpenCart={() => setCartOpen(true)}
+          onOpenWishlist={() => setWishlistOpen(true)}
+          onOpenTrackOrder={() => setTrackOrderOpen(true)}
+          onOpenAuth={openLoginPage}
+          onOpenAccount={openAccount}
+          onLogout={logoutCustomerAccount}
+          onNavigateHome={() => {
+            setSearchQuery('');
+            setActiveCategory(null);
+            navigateTo('home');
+          }}
+          onNavigateSection={scrollToSection}
+          onSelectNavCategory={handleOpenCategory}
+          onSelectProduct={(p) => openProductPage(p)}
+          onApplySearch={(q) => {
+            setSearchQuery(q);
+            if (q.trim()) {
+              setActiveCategory(null);
+              navigateTo('home');
+            }
+          }}
+          onOpenPage={openStorePage}
+        />
+
+        {route === 'account' ? (
+          <CustomerAccountPage
+            tab={accountTab}
+            onChangeTab={(tab) => openAccount(tab)}
+            onOpenProductPage={openProductPage}
+            onBackToHome={() => navigateTo('home')}
+            onOpenLogin={openLoginPage}
+          />
+        ) : (
+          <main className="flex-1 w-full">
+            <div className="max-w-[560px] mx-auto px-4 py-16 text-center space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#E11D48]">Customer account</p>
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#111111] dark:text-white">Log in or create an account</h1>
+              <p className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Use the form to continue. You can always shop as a guest.</p>
+              <button type="button" onClick={() => navigateTo('home')} className="mt-2 px-6 py-3 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-white cursor-pointer">
+                Back to store
+              </button>
+            </div>
+          </main>
+        )}
+
+        <Footer
+          onNavigateSection={scrollToSection}
+          onGoToCheckout={() => navigateTo('checkout')}
+          onOpenTrackOrder={() => setTrackOrderOpen(true)}
+          onOpenAdmin={() => navigateTo('admin')}
+          onOpenPage={openStorePage}
+        />
+
+        {storefrontOverlays}
+      </div>
+    );
+  }
+
   if (route === 'page') {
     return (
       <div className="storefront-shell min-h-screen flex flex-col bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-[#FAFAFA] pb-20 md:pb-0 transition-colors">
@@ -338,8 +539,9 @@ export default function App() {
           onOpenCart={() => setCartOpen(true)}
           onOpenWishlist={() => setWishlistOpen(true)}
           onOpenTrackOrder={() => setTrackOrderOpen(true)}
-          onOpenAuth={() => setAuthOpen(true)}
-          onLogout={() => setUser(null)}
+          onOpenAuth={openLoginPage}
+          onOpenAccount={openAccount}
+          onLogout={logoutCustomerAccount}
           onNavigateHome={() => {
             setSearchQuery('');
             setActiveCategory(null);
@@ -384,8 +586,9 @@ export default function App() {
         onOpenCart={() => setCartOpen(true)}
         onOpenWishlist={() => setWishlistOpen(true)}
         onOpenTrackOrder={() => setTrackOrderOpen(true)}
-        onOpenAuth={() => setAuthOpen(true)}
-        onLogout={() => setUser(null)}
+        onOpenAuth={openLoginPage}
+          onOpenAccount={openAccount}
+        onLogout={logoutCustomerAccount}
         onNavigateHome={() => {
           setSearchQuery('');
           setActiveCategory(null);
@@ -456,6 +659,7 @@ export default function App() {
                     onAddToCart={(p) => addToCart(p)}
                     onQuickView={(p) => setQuickViewProduct(p)}
                     onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onOpenProductPage={openProductPage}
                   />
                 ))}
               </div>
@@ -490,6 +694,7 @@ export default function App() {
           onAddToCart={(p) => addToCart(p)}
           onQuickView={(p) => setQuickViewProduct(p)}
           onQuickPreview={(p) => setQuickPreviewProduct(p)}
+          onOpenProductPage={openProductPage}
         />
       ) : (
         <main className="flex-1">
@@ -520,6 +725,7 @@ export default function App() {
                     onAddToCart={(p) => addToCart(p)}
                     onQuickView={(p) => setQuickViewProduct(p)}
                     onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onOpenProductPage={openProductPage}
                     onShopAllDeals={() => handleOpenCategory('flash-sale', 'Flash Deals')}
                   />
                 );
@@ -547,6 +753,7 @@ export default function App() {
                     onAddToCart={(p) => addToCart(p)}
                     onQuickView={(p) => setQuickViewProduct(p)}
                     onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onOpenProductPage={openProductPage}
                     onSeeAll={handleOpenCategory}
                   />
                 );
@@ -566,6 +773,7 @@ export default function App() {
                     onAddToCart={(p) => addToCart(p)}
                     onQuickView={(p) => setQuickViewProduct(p)}
                     onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onOpenProductPage={openProductPage}
                     onSeeAll={handleOpenCategory}
                   />
                 );
@@ -593,6 +801,7 @@ export default function App() {
                     onAddToCart={(p) => addToCart(p)}
                     onQuickView={(p) => setQuickViewProduct(p)}
                     onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onOpenProductPage={openProductPage}
                     onSeeAll={handleOpenCategory}
                   />
                 );
@@ -612,6 +821,7 @@ export default function App() {
                     onAddToCart={(p) => addToCart(p)}
                     onQuickView={(p) => setQuickViewProduct(p)}
                     onQuickPreview={(p) => setQuickPreviewProduct(p)}
+                    onOpenProductPage={openProductPage}
                     onSeeAll={handleOpenCategory}
                   />
                 );
@@ -724,14 +934,19 @@ export default function App() {
           setWishlistOpen(false);
           setCartOpen(true);
         }}
-        onOpenTrackOrder={() => {
+        customer={customer}
+        onOpenLogin={() => {
           setCartOpen(false);
           setWishlistOpen(false);
-          setTrackOrderOpen(true);
+          openLoginPage();
+        }}
+        onOpenAccount={(tab) => {
+          setCartOpen(false);
+          setWishlistOpen(false);
+          openAccount(tab);
         }}
         onOpenWishlist={() => {
           setCartOpen(false);
-          setTrackOrderOpen(false);
           setWishlistOpen(true);
         }}
       />

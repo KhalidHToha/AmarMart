@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatBDT } from '../data/catalog';
+import { uniqueProductSlug } from '../services/storeService';
 import { Product, SectionCategory, VisualType } from '../types/store';
 import { handleImageFallbackError, ProductVisual } from './ProductVisual';
 
@@ -781,6 +782,11 @@ export const AdminProductsPanel: React.FC<AdminProductsPanelProps> = ({
     window.setTimeout(() => setNotice(null), 2600);
   };
 
+  const productSlugs = useMemo(
+    () => products.map((p) => p.slug).filter((s): s is string => Boolean(s)),
+    [products]
+  );
+
   const existingSkus = useMemo(
     () => new Set(products.map((p) => (p.sku ?? '').toUpperCase()).filter(Boolean)),
     [products]
@@ -843,6 +849,8 @@ export const AdminProductsPanel: React.FC<AdminProductsPanelProps> = ({
       id: newProductId(),
       name: `${product.name} (Copy)`,
       sku: copySku,
+      // A copy is its own product: it needs its own URL, not the original's.
+      slug: uniqueProductSlug(`${product.name} copy`, productSlugs),
       isNew: true,
     };
     onAddProduct(copy);
@@ -888,6 +896,8 @@ export const AdminProductsPanel: React.FC<AdminProductsPanelProps> = ({
 
     const product: Product = {
       id: newProductId(),
+      // Set once at creation; renaming later keeps the URL stable so shared links keep working.
+      slug: uniqueProductSlug(draft.name, productSlugs),
       name: draft.name.trim(),
       brand: draft.brand.trim() || defaultBrand,
       sku,

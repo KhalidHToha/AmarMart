@@ -79,7 +79,7 @@ export const WhyChooseUs: React.FC = () => {
               key={srv.title}
               className="group bg-white dark:bg-[#141417] rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-6 flex flex-col items-start text-left gap-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.02)] hover:-translate-y-1 hover:border-pink-600/50 hover:shadow-[0_12px_28px_rgba(190,24,93,0.08)] dark:hover:shadow-[0_12px_28px_rgba(0,0,0,0.45)] transition-all duration-300"
             >
-              <div className="w-12 h-12 rounded-xl bg-pink-50 text-[#BE185D] dark:bg-pink-950/40 dark:text-pink-400 group-hover:bg-[#BE185D] group-hover:text-white dark:group-hover:bg-[#BE185D] dark:group-hover:text-white flex items-center justify-center transition-colors duration-300">
+              <div className="w-12 h-12 rounded-xl bg-pink-50 text-[#BE185D] dark:bg-pink-950/40 dark:text-pink-400 group-hover:bg-[#a58b96] group-hover:text-[#BE185D] dark:group-hover:bg-[#917f86] dark:group-hover:text-white flex items-center justify-center transition-colors duration-300">
                 <i className={`${srv.iconClass} text-lg`} aria-hidden="true" />
               </div>
               <div className="space-y-1.5">

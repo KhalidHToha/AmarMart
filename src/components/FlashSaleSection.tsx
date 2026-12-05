@@ -12,6 +12,7 @@ interface FlashSaleSectionProps {
   onAddToCart: (product: Product) => void;
   onQuickView: (product: Product) => void;
   onQuickPreview: (product: Product) => void;
+  onOpenProductPage: (product: Product) => void;
   onShopAllDeals: () => void;
 }
 
@@ -35,6 +36,7 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = ({
   onAddToCart,
   onQuickView,
   onQuickPreview,
+  onOpenProductPage,
   onShopAllDeals,
 }) => {
   const { appearance } = useStore();
@@ -141,6 +143,7 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = ({
                 onAddToCart={onAddToCart}
                 onQuickView={onQuickView}
                 onQuickPreview={onQuickPreview}
+                onOpenProductPage={onOpenProductPage}
               />
             ))}
           </div>

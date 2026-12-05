@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   APPEARANCE_STORAGE_KEY,
@@ -6,6 +6,10 @@ import {
   createOrderInStore,
   createPaymentGatewayId,
   createProductInStore,
+  withProductSlugs,
+  changeCustomerPassword,
+  CustomerProfileInput,
+  CustomerSessionState,
   DEFAULT_APPEARANCE_SETTINGS,
   DEFAULT_PAYMENT_GATEWAYS,
   DEFAULT_STORE_SETTINGS,
@@ -17,6 +21,11 @@ import {
   getLocalOrders,
   getLocalProducts,
   getLocalStoreSettings,
+  loginCustomer,
+  logoutCustomer,
+  readCustomerSession,
+  refreshCustomerSession,
+  registerCustomer,
   resetCatalogInStore,
   saveLocalAppearanceSettings,
   saveLocalOrders,
@@ -25,13 +34,16 @@ import {
   saveStoreSettingsToStore,
   searchOrdersInStore,
   seedDemoProductsToStore,
+  updateCustomerProfile,
   updateOrderStatusInStore,
   updateProductInStore,
   updateProductStockInStore,
+  writeCustomerSession,
 } from '../services/storeService';
 import {
   AppearanceSettings,
   CartItem,
+  CustomerAccount,
   CustomPage,
   OrderConfirmation,
   OrderStatus,
@@ -102,12 +114,26 @@ interface StoreContextValue {
   resetAppearance: () => void;
   /** Replace the store pages list. Saves immediately; does not show a publish toast per keystroke. */
   updatePages: (nextPages: CustomPage[]) => void;
+  /** Logged-in customer account, or null for guests. */
+  customer: CustomerAccount | null;
+  /** Session token and account, used by account-scoped requests. Null for guests. */
+  customerSession: CustomerSessionState | null;
+  loginCustomerAccount: (phone: string, password: string) => Promise<CustomerAccount>;
+  registerCustomerAccount: (input: {
+    name: string;
+    phone: string;
+    email: string;
+    password: string;
+  }) => Promise<CustomerAccount>;
+  logoutCustomerAccount: () => void;
+  saveCustomerProfile: (input: CustomerProfileInput) => Promise<CustomerAccount>;
+  changeCustomerAccountPassword: (current: string, next: string) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [products, setProducts] = useState<Product[]>(() => getLocalProducts());
+  const [products, setProducts] = useState<Product[]>(() => withProductSlugs(getLocalProducts()));
   const [orders, setOrders] = useState<OrderConfirmation[]>(() => getLocalOrders());
   const [settings, setSettings] = useState<StoreSettings>(() => getLocalStoreSettings());
   const [appearance, setAppearance] = useState<AppearanceSettings>(() =>
@@ -132,14 +158,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   });
 
-  const [user, setUser] = useState<UserSession | null>(() => {
+  // Logged-in customer. The legacy name+phone session (USER_STORAGE_KEY) is retired:
+  // it had no password, so it is cleared rather than migrated.
+  const [customerSession, setCustomerSession] = useState<CustomerSessionState | null>(() => {
     try {
-      const saved = localStorage.getItem(USER_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : null;
+      localStorage.removeItem(USER_STORAGE_KEY);
     } catch {
-      return null;
+      // ignore
     }
+    return readCustomerSession();
   });
+
+  // Legacy shape the navbar and checkout already consume, derived from the account.
+  const user: UserSession | null = useMemo(
+    () =>
+      customerSession
+        ? { name: customerSession.customer.name, phone: customerSession.customer.phone }
+        : null,
+    [customerSession]
+  );
+
+  /** Stores the session (or clears it) and keeps the UI in step. */
+  const applyCustomerSession = useCallback((session: CustomerSessionState | null) => {
+    writeCustomerSession(session);
+    setCustomerSession(session);
+  }, []);
+
+  // Customers never reach the UI as the legacy type; this keeps the old setUser contract working
+  // for the places that still clear the session on logout.
+  const setUser = useCallback(
+    (next: UserSession | null) => {
+      if (next === null) applyCustomerSession(null);
+    },
+    [applyCustomerSession]
+  );
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -230,7 +282,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let active = true;
     fetchProducts().then((result) => {
       if (active) {
-        setProducts(result.products);
+        setProducts(withProductSlugs(result.products));
         setIsProductsDbEmpty(result.isDatabaseEmpty);
       }
     });
@@ -268,29 +320,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [cart]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
-    } catch {
-      // ignore storage quota error
-    }
-  }, [wishlistIds]);
-
-  useEffect(() => {
-    try {
-      if (user) {
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(USER_STORAGE_KEY);
-      }
-    } catch {
-      // ignore
-    }
-  }, [user]);
 
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'amarmart_products_v3') setProducts(getLocalProducts());
+      if (e.key === 'amarmart_products_v3') setProducts(withProductSlugs(getLocalProducts()));
       if (e.key === 'amarmart_orders_v1') setOrders(getLocalOrders());
       if (e.key === 'amarmart_settings_v2') setSettings(getLocalStoreSettings());
       if (e.key === APPEARANCE_STORAGE_KEY) setAppearance(getLocalAppearanceSettings());
@@ -308,6 +341,44 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 2400);
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    } catch {
+      // ignore storage quota error
+    }
+  }, [wishlistIds]);
+
+  // On load, confirm the stored session is still valid. A blocked or deleted account is signed out.
+  useEffect(() => {
+    if (!customerSession) return;
+    let active = true;
+    void refreshCustomerSession(customerSession).then((account) => {
+      if (!active) return;
+      if (!account) {
+        applyCustomerSession(null);
+        showToast('Your session has ended. Please log in again.');
+        return;
+      }
+      if (
+        account.name !== customerSession.customer.name ||
+        account.phone !== customerSession.customer.phone ||
+        account.isBlocked !== customerSession.customer.isBlocked ||
+        account.avatarUrl !== customerSession.customer.avatarUrl ||
+        account.district !== customerSession.customer.district ||
+        account.address !== customerSession.customer.address ||
+        account.email !== customerSession.customer.email
+      ) {
+        applyCustomerSession({ ...customerSession, customer: account });
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // Only re-validate when the token changes, not on every profile edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerSession?.token]);
 
   const dismissToast = useCallback(() => setToastMessage(null), []);
 
@@ -416,9 +487,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const completeOrder = useCallback((confirmation: OrderConfirmation) => {
-    setOrders((prev) => [confirmation, ...prev]);
+    // Blocked accounts cannot place orders. The database refuses them too (session_customer),
+    // so this check only gives an immediate, clear message.
+    if (customerSession?.customer.isBlocked) {
+      showToast('This account is suspended, so orders cannot be placed. Please contact the helpline.');
+      return;
+    }
+    // Attach the account to the order when a customer is logged in; guests stay unlinked.
+    const stamped: OrderConfirmation = customerSession
+      ? { ...confirmation, customerId: customerSession.customer.id }
+      : confirmation;
+
+    setOrders((prev) => [stamped, ...prev]);
     setCart([]);
-    void createOrderInStore(confirmation).then((result) => {
+    void createOrderInStore(stamped).then((result) => {
       if (!result.ok) showToast(`Order save failed: ${result.message ?? 'not saved to database.'}`);
     });
 
@@ -447,7 +529,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         })
       );
     }
-  }, []);
+  }, [customerSession, showToast]);
 
   const updateOrderStatus = useCallback(
     (orderId: string, status: OrderStatus) => {
@@ -701,6 +783,55 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [settings.paymentGateways, persistGateways]
   );
 
+  /* ---------------- Customer account actions ---------------- */
+
+  const loginCustomerAccount = useCallback(
+    async (phone: string, password: string) => {
+      const session = await loginCustomer(phone, password);
+      applyCustomerSession(session);
+      showToast(`Welcome back, ${session.customer.name.split(' ')[0]}!`);
+      return session.customer;
+    },
+    [applyCustomerSession, showToast]
+  );
+
+  const registerCustomerAccount = useCallback(
+    async (input: { name: string; phone: string; email: string; password: string }) => {
+      const session = await registerCustomer(input);
+      applyCustomerSession(session);
+      showToast(`Account created. Welcome, ${session.customer.name.split(' ')[0]}!`);
+      return session.customer;
+    },
+    [applyCustomerSession, showToast]
+  );
+
+  const logoutCustomerAccount = useCallback(() => {
+    const current = customerSession;
+    applyCustomerSession(null);
+    void logoutCustomer(current);
+    showToast('You have been logged out.');
+  }, [customerSession, applyCustomerSession, showToast]);
+
+  const saveCustomerProfile = useCallback(
+    async (input: CustomerProfileInput) => {
+      if (!customerSession) throw new Error('Please log in to update your profile.');
+      const account = await updateCustomerProfile(customerSession, input);
+      applyCustomerSession({ ...customerSession, customer: account });
+      showToast('Profile saved');
+      return account;
+    },
+    [customerSession, applyCustomerSession, showToast]
+  );
+
+  const changeCustomerAccountPassword = useCallback(
+    async (current: string, next: string) => {
+      if (!customerSession) throw new Error('Please log in to change your password.');
+      await changeCustomerPassword(customerSession, current, next);
+      showToast('Password updated');
+    },
+    [customerSession, showToast]
+  );
+
   const updateAppearance = useCallback(
     (nextAppearance: AppearanceSettings, settingsPatch?: Partial<StoreSettings>) => {
       setAppearance(nextAppearance);
@@ -779,6 +910,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         replacePaymentGateways,
         updateAppearance,
         updatePages,
+        customer: customerSession?.customer ?? null,
+        customerSession,
+        loginCustomerAccount,
+        registerCustomerAccount,
+        logoutCustomerAccount,
+        saveCustomerProfile,
+        changeCustomerAccountPassword,
         resetAppearance,
       }}
     >

@@ -42,13 +42,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onBackToStore,
   onOrderComplete,
 }) => {
-  const { settings } = useStore();
-  const enabledGateways = settings.paymentGateways.filter((g) => g.enabled);
-  const [customerName, setCustomerName] = useState('');
-  const [phone, setPhone] = useState('');
+  const { settings, customer } = useStore();
+
+  // Logged-in customers start with their saved details. The fields stay editable, and the
+  // values are read once at mount, so a profile edit elsewhere never overwrites this checkout.
+  const [customerName, setCustomerName] = useState(() => customer?.name ?? '');
+  const [phone, setPhone] = useState(() => customer?.phone ?? '');
   const [deliveryZone, setDeliveryZone] = useState<DeliveryZone>('inside-dhaka');
-  const [district, setDistrict] = useState('Dhaka');
-  const [address, setAddress] = useState('');
+  const [district, setDistrict] = useState(() => customer?.district || 'Dhaka');
+  const [address, setAddress] = useState(() => customer?.address ?? '');
   // Accordion: id of the open payment method (null = all collapsed).
   const [openGatewayId, setOpenGatewayId] = useState<string | null>(
     () => enabledGateways[0]?.id ?? null
@@ -136,6 +138,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
    */
   const validateCheckout = (): Record<string, string> => {
     const nextErrors: Record<string, string> = {};
+
+    // Blocked accounts are refused before any payment step, so no one pays for an order that
+    // the store will not accept.
+    if (customer?.isBlocked) {
+      nextErrors.payment =
+        'This account is suspended, so orders cannot be placed. Please contact the helpline.';
+      return nextErrors;
+    }
 
     if (!customerName.trim() || customerName.trim().length < 2) {
       nextErrors.customerName = 'Please enter your full name.';

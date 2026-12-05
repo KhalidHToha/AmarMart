@@ -3,6 +3,8 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   AppearanceSettings,
   CartItem,
+  AdminCustomerRow,
+  CustomerAccount,
   CustomPage,
   DeliveryZone,
   HeroBannerSlide,
@@ -215,6 +217,50 @@ export const slugify = (raw: string): string => {
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
   return slug || 'page';
+};
+
+/**
+ * Builds a catalog-unique product slug from a name. Appends -2, -3, ... when the
+ * base is already taken. Pass the slugs of every other product to avoid collisions.
+ */
+export const uniqueProductSlug = (name: string, taken: Iterable<string>): string => {
+  const used = new Set(taken);
+  const base = slugify(name);
+  let candidate = base;
+  let n = 2;
+  while (used.has(candidate)) {
+    candidate = `${base}-${n}`;
+    n += 1;
+  }
+  return candidate;
+};
+
+/**
+ * Finds the product for a /product/:key URL. Slugs win; the product ID is a fallback so
+ * older links and products without a slug still resolve. Returns undefined when nothing matches.
+ */
+export const findProductByRouteKey = <T extends { id: string; slug?: string }>(
+  products: T[],
+  key: string
+): T | undefined => {
+  const normalized = key.trim().toLowerCase();
+  return (
+    products.find((p) => p.slug && p.slug.toLowerCase() === normalized) ??
+    products.find((p) => p.id.toLowerCase() === normalized)
+  );
+};
+
+/** Ensures every product has a slug. Existing slugs are kept; missing ones are generated uniquely. */
+export const withProductSlugs = <T extends { id: string; name: string; slug?: string }>(
+  products: T[]
+): T[] => {
+  const taken = new Set(products.map((p) => p.slug).filter((s): s is string => Boolean(s)));
+  return products.map((p) => {
+    if (p.slug) return p;
+    const slug = uniqueProductSlug(p.name, taken);
+    taken.add(slug);
+    return { ...p, slug };
+  });
 };
 
 const UPDATED_AT_DEFAULT = '2026-12-01';
@@ -675,11 +721,13 @@ interface ProductRow {
   is_active?: boolean | null;
   is_new?: boolean | null;
   is_featured?: boolean | null;
+  slug?: string | null;
 }
 
 interface OrderRow {
   order_code?: string;
   order_id?: string;
+  customer_id?: string | null;
   customer_name: string;
   phone: string;
   address: string;
@@ -785,6 +833,7 @@ const mapRowToProduct = (row: ProductRow): Product => {
     isActive: row.is_active !== false,
     isNew: row.is_new === true,
     isFeatured: row.is_featured === true,
+    slug: row.slug ?? undefined,
   };
 };
 
@@ -820,10 +869,12 @@ const mapProductToRow = (product: Product): ProductRow => ({
   is_active: product.isActive !== false,
   is_new: product.isNew === true,
   is_featured: product.isFeatured === true,
+  slug: product.slug ?? null,
 });
 
 const mapRowToOrder = (row: OrderRow): OrderConfirmation => ({
   orderId: row.order_code || row.order_id || '',
+  customerId: row.customer_id ?? undefined,
   customerName: row.customer_name,
   phone: row.phone,
   address: row.address,
@@ -1176,6 +1227,339 @@ export const resetCatalogInStore = async (): Promise<ResetCatalogResult> => {
   }
 };
 
+/* ================================================================== */
+/* Customer accounts                                                  */
+/* ================================================================== */
+
+const CUSTOMER_SESSION_KEY = 'amarmart_customer_session_v1';
+const LOCAL_CUSTOMERS_KEY = 'amarmart_customers_local_v1';
+
+export interface CustomerSessionState {
+  token: string;
+  customer: CustomerAccount;
+}
+
+export interface CustomerProfileInput {
+  name: string;
+  phone: string;
+  email: string;
+  district: string;
+  address: string;
+  avatarUrl: string;
+}
+
+/** Local-only customer record (used when Supabase is not configured). Password is hashed. */
+interface LocalCustomerRecord extends CustomerAccount {
+  passwordDigest: string;
+  salt: string;
+}
+
+const BD_PHONE_CLEAN = /^01[3-9][0-9]{8}$/;
+
+const normalizePhone = (raw: string): string => raw.replace(/[\s-]/g, '');
+
+const digestPassword = async (salt: string, password: string): Promise<string> => {
+  const bytes = new TextEncoder().encode(`${salt}:${password}`);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+};
+
+const randomHex = (bytes: number): string => {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+const readLocalCustomers = (): LocalCustomerRecord[] => {
+  try {
+    const raw = localStorage.getItem(LOCAL_CUSTOMERS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as LocalCustomerRecord[]) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeLocalCustomers = (records: LocalCustomerRecord[]) => {
+  try {
+    localStorage.setItem(LOCAL_CUSTOMERS_KEY, JSON.stringify(records));
+  } catch {
+    // quota or private mode: fall back to in-memory behaviour for this session
+  }
+};
+
+export const readCustomerSession = (): CustomerSessionState | null => {
+  try {
+    const raw = localStorage.getItem(CUSTOMER_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CustomerSessionState;
+    return parsed && typeof parsed.token === 'string' && parsed.customer ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeCustomerSession = (session: CustomerSessionState | null) => {
+  try {
+    if (session) localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(CUSTOMER_SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const toCustomerAccount = (raw: Record<string, unknown>): CustomerAccount => ({
+  id: String(raw.id ?? ''),
+  name: String(raw.name ?? ''),
+  phone: String(raw.phone ?? ''),
+  email: typeof raw.email === 'string' && raw.email ? raw.email : null,
+  avatarUrl: typeof raw.avatarUrl === 'string' && raw.avatarUrl ? raw.avatarUrl : null,
+  district: typeof raw.district === 'string' ? raw.district : '',
+  address: typeof raw.address === 'string' ? raw.address : '',
+  isBlocked: raw.isBlocked === true,
+  createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+});
+
+/** Turns a Postgres error from our RPCs into the message shown to the customer. */
+const customerErrorMessage = (error: { message?: string } | null | undefined, fallback: string): string => {
+  const raw = error?.message ?? '';
+  // Our own RAISE messages are already user-facing. Anything else gets the generic fallback.
+  return raw && !/permission denied|function .* does not exist|could not|violates|relation/i.test(raw)
+    ? raw
+    : fallback;
+};
+
+/** Registers a customer. Returns the new session on success, or throws an Error with a user-facing message. */
+export const registerCustomer = async (input: {
+  name: string;
+  phone: string;
+  email: string;
+  password: string;
+}): Promise<CustomerSessionState> => {
+  const phone = normalizePhone(input.phone);
+  if (!BD_PHONE_CLEAN.test(phone)) throw new Error('Enter a valid 11-digit phone number (01xxxxxxxxx).');
+  if (input.name.trim().length < 2) throw new Error('Enter your full name.');
+  if (input.password.length < 6) throw new Error('Password must be at least 6 characters.');
+
+  if (!isSupabaseConfigured || !supabase) {
+    const records = readLocalCustomers();
+    if (records.some((r) => r.phone === phone)) {
+      throw new Error('An account already exists for this phone number. Please log in.');
+    }
+    const salt = randomHex(16);
+    const email = input.email.trim().toLowerCase() || null;
+    const record: LocalCustomerRecord = {
+      id: `local-${randomHex(8)}`,
+      name: input.name.trim(),
+      phone,
+      email,
+      avatarUrl: null,
+      district: '',
+      address: '',
+      isBlocked: false,
+      createdAt: new Date().toISOString(),
+      salt,
+      passwordDigest: await digestPassword(salt, input.password),
+    };
+    writeLocalCustomers([...records, record]);
+    const { salt: _s, passwordDigest: _p, ...account } = record;
+    return { token: `local-${randomHex(16)}`, customer: account };
+  }
+
+  const { data, error } = await supabase.rpc('register_customer', {
+    p_name: input.name.trim(),
+    p_phone: phone,
+    p_email: input.email.trim(),
+    p_password: input.password,
+  });
+  if (error || !data) {
+    throw new Error(customerErrorMessage(error, 'Could not create your account. Please try again.'));
+  }
+  const payload = data as { token: string; customer: Record<string, unknown> };
+  return { token: payload.token, customer: toCustomerAccount(payload.customer) };
+};
+
+/** Logs in by phone and password. Throws an Error with a user-facing message on failure. */
+export const loginCustomer = async (phoneRaw: string, password: string): Promise<CustomerSessionState> => {
+  const phone = normalizePhone(phoneRaw);
+  if (!BD_PHONE_CLEAN.test(phone)) throw new Error('Enter a valid 11-digit phone number (01xxxxxxxxx).');
+
+  if (!isSupabaseConfigured || !supabase) {
+    const record = readLocalCustomers().find((r) => r.phone === phone);
+    const digest = record ? await digestPassword(record.salt, password) : '';
+    if (!record || digest !== record.passwordDigest) {
+      throw new Error('Phone number or password is incorrect.');
+    }
+    if (record.isBlocked) throw new Error('This account has been suspended. Please contact the helpline.');
+    const { salt: _s, passwordDigest: _p, ...account } = record;
+    return { token: `local-${randomHex(16)}`, customer: account };
+  }
+
+  const { data, error } = await supabase.rpc('login_customer', { p_phone: phone, p_password: password });
+  if (error || !data) {
+    throw new Error(customerErrorMessage(error, 'Could not log you in. Please try again.'));
+  }
+  const payload = data as { token: string; customer: Record<string, unknown> };
+  return { token: payload.token, customer: toCustomerAccount(payload.customer) };
+};
+
+/** Validates a stored session and refreshes the customer record. Returns null if the session is no longer valid. */
+export const refreshCustomerSession = async (session: CustomerSessionState): Promise<CustomerAccount | null> => {
+  if (!isSupabaseConfigured || !supabase || session.token.startsWith('local-')) {
+    const record = readLocalCustomers().find((r) => r.id === session.customer.id);
+    if (!record) return null;
+    if (record.isBlocked) return null;
+    const { salt: _s, passwordDigest: _p, ...account } = record;
+    return account;
+  }
+  const { data, error } = await supabase.rpc('get_customer', { p_token: session.token });
+  if (error || !data) return null;
+  return toCustomerAccount(data as Record<string, unknown>);
+};
+
+export const logoutCustomer = async (session: CustomerSessionState | null): Promise<void> => {
+  if (!session || !isSupabaseConfigured || !supabase || session.token.startsWith('local-')) return;
+  await supabase.rpc('logout_customer', { p_token: session.token });
+};
+
+export const updateCustomerProfile = async (
+  session: CustomerSessionState,
+  input: CustomerProfileInput
+): Promise<CustomerAccount> => {
+  const phone = normalizePhone(input.phone);
+  if (!BD_PHONE_CLEAN.test(phone)) throw new Error('Enter a valid 11-digit phone number (01xxxxxxxxx).');
+  if (input.name.trim().length < 2) throw new Error('Enter your full name.');
+
+  if (!isSupabaseConfigured || !supabase || session.token.startsWith('local-')) {
+    const records = readLocalCustomers();
+    const idx = records.findIndex((r) => r.id === session.customer.id);
+    if (idx < 0) throw new Error('Please log in again.');
+    if (records.some((r, i) => i !== idx && r.phone === phone)) {
+      throw new Error('That phone number is already used by another account.');
+    }
+    records[idx] = {
+      ...records[idx],
+      name: input.name.trim(),
+      phone,
+      email: input.email.trim().toLowerCase() || null,
+      district: input.district,
+      address: input.address,
+      avatarUrl: input.avatarUrl || null,
+    };
+    writeLocalCustomers(records);
+    const { salt: _s, passwordDigest: _p, ...account } = records[idx];
+    return account;
+  }
+
+  const { data, error } = await supabase.rpc('update_customer_profile', {
+    p_token: session.token,
+    p_name: input.name.trim(),
+    p_phone: phone,
+    p_email: input.email.trim(),
+    p_district: input.district,
+    p_address: input.address,
+    p_avatar_url: input.avatarUrl,
+  });
+  if (error || !data) {
+    throw new Error(customerErrorMessage(error, 'Could not save your profile. Please try again.'));
+  }
+  return toCustomerAccount(data as Record<string, unknown>);
+};
+
+export const changeCustomerPassword = async (
+  session: CustomerSessionState,
+  current: string,
+  next: string
+): Promise<void> => {
+  if (next.length < 6) throw new Error('New password must be at least 6 characters.');
+
+  if (!isSupabaseConfigured || !supabase || session.token.startsWith('local-')) {
+    const records = readLocalCustomers();
+    const idx = records.findIndex((r) => r.id === session.customer.id);
+    if (idx < 0) throw new Error('Please log in again.');
+    const currentDigest = await digestPassword(records[idx].salt, current);
+    if (currentDigest !== records[idx].passwordDigest) throw new Error('Current password is incorrect.');
+    const salt = randomHex(16);
+    records[idx] = { ...records[idx], salt, passwordDigest: await digestPassword(salt, next) };
+    writeLocalCustomers(records);
+    return;
+  }
+
+  const { error } = await supabase.rpc('change_customer_password', {
+    p_token: session.token,
+    p_current: current,
+    p_next: next,
+  });
+  if (error) {
+    throw new Error(customerErrorMessage(error, 'Could not change your password. Please try again.'));
+  }
+};
+
+/** Orders belonging to a customer. Uses the database function, so only the caller's orders return. */
+export const fetchCustomerOrders = async (session: CustomerSessionState): Promise<OrderConfirmation[]> => {
+  if (!isSupabaseConfigured || !supabase || session.token.startsWith('local-')) {
+    return getLocalOrders().filter(
+      (o) => o.customerId === session.customer.id || (!o.customerId && o.phone === session.customer.phone)
+    );
+  }
+  const { data, error } = await supabase.rpc('list_customer_orders', { p_token: session.token });
+  if (error || !data) return [];
+  return (data as OrderRow[]).map(mapRowToOrder);
+};
+
+/* ---------------- Admin customer management ---------------- */
+
+export const fetchAdminCustomers = async (adminSecret: string): Promise<AdminCustomerRow[]> => {
+  if (!isSupabaseConfigured || !supabase) {
+    const orders = getLocalOrders();
+    return readLocalCustomers().map((r) => {
+      const mine = orders.filter((o) => o.customerId === r.id || (!o.customerId && o.phone === r.phone));
+      const { salt: _s, passwordDigest: _p, ...account } = r;
+      return {
+        ...account,
+        orderCount: mine.length,
+        totalSpent: mine.filter((o) => o.status !== 'Cancelled').reduce((sum, o) => sum + o.total, 0),
+      };
+    });
+  }
+  const { data, error } = await supabase.rpc('admin_list_customers', { p_secret: adminSecret });
+  if (error) throw new Error(customerErrorMessage(error, 'Could not load customers.'));
+  return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+    ...toCustomerAccount(row),
+    orderCount: Number(row.orderCount ?? 0),
+    totalSpent: Number(row.totalSpent ?? 0),
+  }));
+};
+
+export const setCustomerBlocked = async (
+  adminSecret: string,
+  customerId: string,
+  blocked: boolean
+): Promise<void> => {
+  if (!isSupabaseConfigured || !supabase) {
+    const records = readLocalCustomers();
+    writeLocalCustomers(records.map((r) => (r.id === customerId ? { ...r, isBlocked: blocked } : r)));
+    return;
+  }
+  const { error } = await supabase.rpc('admin_set_customer_blocked', {
+    p_secret: adminSecret,
+    p_id: customerId,
+    p_blocked: blocked,
+  });
+  if (error) throw new Error(customerErrorMessage(error, 'Could not update this account.'));
+};
+
+export const deleteCustomer = async (adminSecret: string, customerId: string): Promise<void> => {
+  if (!isSupabaseConfigured || !supabase) {
+    writeLocalCustomers(readLocalCustomers().filter((r) => r.id !== customerId));
+    return;
+  }
+  const { error } = await supabase.rpc('admin_delete_customer', { p_secret: adminSecret, p_id: customerId });
+  if (error) throw new Error(customerErrorMessage(error, 'Could not delete this account.'));
+};
+
 export const fetchOrders = async (): Promise<OrderConfirmation[]> => {
   if (!isSupabaseConfigured || !supabase) {
     return getLocalOrders();
@@ -1202,6 +1586,8 @@ export const createOrderInStore = async (order: OrderConfirmation): Promise<Supa
   try {
     const { error } = await supabase.from('orders').insert({
       order_code: order.orderId,
+      // Only logged-in orders carry an account id. Guest orders insert null.
+      customer_id: order.customerId ?? null,
       customer_name: order.customerName,
       phone: order.phone,
       district: order.district,

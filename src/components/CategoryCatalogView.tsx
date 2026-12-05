@@ -16,6 +16,7 @@ interface CategoryCatalogViewProps {
   onAddToCart: (product: Product) => void;
   onQuickView: (product: Product) => void;
   onQuickPreview: (product: Product) => void;
+  onOpenProductPage: (product: Product) => void;
 }
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'discount';
@@ -33,6 +34,7 @@ export const CategoryCatalogView: React.FC<CategoryCatalogViewProps> = ({
   onAddToCart,
   onQuickView,
   onQuickPreview,
+  onOpenProductPage,
 }) => {
   const [selectedBrand, setSelectedBrand] = useState<string>(initialBrand || 'All');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
@@ -147,6 +149,7 @@ export const CategoryCatalogView: React.FC<CategoryCatalogViewProps> = ({
               onAddToCart={onAddToCart}
               onQuickView={onQuickView}
               onQuickPreview={onQuickPreview}
+              onOpenProductPage={onOpenProductPage}
             />
           ))}
         </div>
