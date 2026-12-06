@@ -191,7 +191,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateSettings,
   onResetSettings,
   onBackToStore,
-  adminSecret,
+  adminSecret = import.meta.env.VITE_ADMIN_SECRET || 'admin123',
   adminFetchCustomers,
   adminSetCustomerBlocked,
   adminDeleteCustomer,
@@ -366,12 +366,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (passwordInput === 'admin123') {
+    if (passwordInput === adminSecret) {
       setIsAuthenticated(true);
       setAuthError('');
       setPasswordInput('');
     } else {
-      setAuthError('Incorrect password. Enter admin123 to access the dashboard.');
+      setAuthError('Incorrect administrator password.');
     }
   };
 
@@ -520,7 +520,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type={showPassword ? 'text' : 'password'}
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Enter password (admin123)"
+                  placeholder="Enter administrator password"
                   className="w-full h-11 pl-9 pr-10 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#111827]"
                   autoFocus
                 />

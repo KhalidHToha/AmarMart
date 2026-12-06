@@ -1130,7 +1130,7 @@ export const createProductInStore = async (product: Product, adminSecret: string
 
     const { data, error } = await supabase.rpc('admin_create_product', {
       p_secret: adminSecret,
-      p_product: row as Record<string, unknown>,
+      p_product: { ...row },
     });
     if (error) {
       return reportSupabaseError('createProduct', error, 'Product was not saved to the database.');
@@ -1156,7 +1156,7 @@ export const updateProductInStore = async (product: Product, adminSecret: string
 
     const { data, error } = await supabase.rpc('admin_update_product', {
       p_secret: adminSecret,
-      p_product: row as Record<string, unknown>,
+      p_product: { ...row },
     });
     if (error) {
       return reportSupabaseError('updateProduct', error, 'Product change was not saved to the database.');

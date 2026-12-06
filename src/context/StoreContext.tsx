@@ -57,6 +57,7 @@ const CART_STORAGE_KEY = 'amarmart_cart_v1';
 const WISHLIST_STORAGE_KEY = 'amarmart_wishlist_v1';
 const USER_STORAGE_KEY = 'amarmart_user_v1';
 const THEME_STORAGE_KEY = 'amarmart_theme';
+const ADMIN_SECRET = import.meta.env.VITE_ADMIN_SECRET || 'admin123';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -534,7 +535,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const updateOrderStatus = useCallback(
     (orderId: string, status: OrderStatus) => {
       setOrders((prev) => prev.map((o) => (o.orderId === orderId ? { ...o, status } : o)));
-      void updateOrderStatusInStore(orderId, status).then((result) => {
+      void updateOrderStatusInStore(orderId, status, ADMIN_SECRET).then((result) => {
         if (!result.ok) showToast(`Status save failed: ${result.message ?? 'not saved to database.'}`);
       });
       showToast(`Order #${orderId} marked as ${status}`);
@@ -578,7 +579,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (newProduct: Product) => {
       setProducts((prev) => [newProduct, ...prev]);
       setIsProductsDbEmpty(false);
-      void createProductInStore(newProduct).then((result) => {
+      void createProductInStore(newProduct, ADMIN_SECRET).then((result) => {
         if (result.ok) {
           showToast(`Saved "${newProduct.name}" to Supabase`);
         } else {
@@ -618,7 +619,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             stock: nextStock,
             inStock: nextStock > 0,
           };
-          void updateProductInStore(updated).then((result) => {
+          void updateProductInStore(updated, ADMIN_SECRET).then((result) => {
             if (!result.ok) showToast(`Save failed: ${result.message ?? 'Product change not saved.'}`);
           });
           return updated;
@@ -653,7 +654,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setWishlistIds((prev) => prev.filter((id) => id !== productId));
       setCompareIds((prev) => prev.filter((id) => id !== productId));
       setCart((prev) => prev.filter((item) => item.product.id !== productId));
-      void deleteProductFromStore(productId).then((result) => {
+      void deleteProductFromStore(productId, ADMIN_SECRET).then((result) => {
         if (!result.ok) showToast(`Delete failed: ${result.message ?? 'Product not deleted.'}`);
       });
       showToast('Product removed from storefront');
