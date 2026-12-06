@@ -140,25 +140,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow, onOpenCateg
 
       {appearance.showHeroBanner && activeHeroBanners.length === 0 && (
       <div
-        className={`relative rounded-lg overflow-hidden ${slide.bgClass} text-white border border-[#27272A] shadow-[0_8px_28px_rgba(0,0,0,0.12)] transition-colors duration-500`}
+        className={`relative rounded-2xl overflow-hidden ${slide.bgClass} text-white border border-[#27272A]/80 shadow-[0_2px_20px_rgba(0,0,0,0.1)] transition-colors duration-500`}
       >
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 items-center gap-6 px-8 sm:px-12 md:px-14 pt-8 pb-11 md:py-11 min-h-[240px] md:min-h-[305px]">
           {/* Multi-Category Showcase / Custom Banner Image (hidden on mobile, visible on tablet & desktop) */}
           <div className="hidden md:flex md:col-span-5 items-center justify-center order-2 md:order-1">
             {customBannerImg && activeSlide === 0 ? (
-              <div className="w-full max-w-[320px] h-52 sm:h-56 rounded-lg bg-white border border-[#E4E4E7] p-4 shadow-[0_12px_28px_rgba(0,0,0,0.22)] flex items-center justify-center overflow-hidden">
+              <div className="w-full max-w-[320px] h-52 sm:h-56 rounded-xl bg-white border border-[#E4E4E7] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.26)] flex items-center justify-center overflow-hidden">
                 <img
                   src={customBannerImg}
                   alt={settings.heroHeadline}
                   referrerPolicy="no-referrer"
                   onError={handleImageFallbackError}
-                  className="w-full h-full object-contain rounded-md"
+                  className="w-full h-full object-contain rounded-xl"
                 />
               </div>
             ) : (
               <div className="flex items-end justify-center gap-3.5">
                 {/* Left Studio Product Cutout Card */}
-                <div className="w-36 h-48 rounded-lg bg-[#FAF8F9] border border-white/80 shadow-[0_10px_24px_rgba(0,0,0,0.2)] p-3.5 flex flex-col justify-between">
+                <div className="w-36 h-48 rounded-xl bg-[#FAF8F9] border border-white/80 shadow-[0_12px_28px_rgba(0,0,0,0.24)] p-3.5 flex flex-col justify-between">
                   <span className="inline-block px-2 py-0.5 rounded-full bg-[#FCE7F3] text-[#9D174D] text-[9px] font-bold uppercase tracking-wider w-fit whitespace-nowrap">
                     {slide.showcaseLeftTag}
                   </span>
@@ -177,7 +177,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow, onOpenCateg
                 </div>
 
                 {/* Center Elevated Studio Product Cutout Card */}
-                <div className="w-44 h-56 rounded-lg bg-white border border-white/90 shadow-[0_14px_32px_rgba(0,0,0,0.26)] p-3.5 flex flex-col justify-between">
+                <div className="w-44 h-56 rounded-xl bg-white border border-white/90 shadow-[0_16px_40px_rgba(0,0,0,0.3)] p-3.5 flex flex-col justify-between">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#BE185D]">
                       10 Departments
@@ -186,7 +186,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow, onOpenCateg
                       COD
                     </span>
                   </div>
-                  <div className="flex-1 rounded-md bg-[#FAF8F9] p-2.5 my-1.5 flex items-center justify-center overflow-hidden">
+                  <div className="flex-1 rounded-xl bg-[#FAF8F9] p-2.5 my-1.5 flex items-center justify-center overflow-hidden">
                     <img
                       src={slide.showcaseMainImg}
                       alt={slide.showcaseMainTitle}
@@ -229,11 +229,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow, onOpenCateg
               <button
                 type="button"
                 onClick={() => onShopNow(slide.target)}
-                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-white hover:bg-[#FCE7F3] text-[#0D0D0D] text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-white hover:bg-[#FCE7F3] text-[#0D0D0D] text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(255,255,255,0.3)] hover:shadow-[0_8px_24px_rgba(255,255,255,0.4)]"
               >
                 {slide.ctaLabel}
               </button>
-              <div className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+              <div className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                 <i className="fa-solid fa-shield-halved text-sm text-[#F9A8D4]" aria-hidden="true" />
                 <span>{slide.badge}</span>
               </div>
@@ -281,23 +281,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onShopNow, onOpenCateg
         <div
           className={`${
             appearance.showHeroBanner ? 'mt-4' : ''
-          } bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] px-4 py-3.5 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 transition-colors`}
+          } bg-white dark:bg-[#141417] rounded-xl border border-[#27272A]/80 shadow-[0_2px_20px_rgba(0,0,0,0.1)] px-5 py-4 sm:py-5 sm:px-6 lg:px-8 transition-colors`}
         >
-          {TRUST_BADGES.map((badge) => (
-            <div key={badge.title} className="flex items-center gap-3 px-2 py-1">
-              <div className="w-9 h-9 rounded-lg bg-[#FCE7F3] dark:bg-[#27272A] text-[#9D174D] dark:text-[#F43F5E] flex items-center justify-center shrink-0">
-                <i className={`${badge.iconClass} text-base`} aria-hidden="true" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {TRUST_BADGES.map((badge) => (
+              <div key={badge.title} className="flex items-center gap-3 px-2 py-1">
+                <div className="w-9 h-9 rounded-xl bg-[#FCE7F3] dark:bg-[#27272A] text-[#9D174D] dark:text-[#F43F5E] flex items-center justify-center shrink-0">
+                  <i className={`${badge.iconClass} text-base`} aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex flex-col">
+                  <p className="text-xs sm:text-[13px] font-bold text-[#111111] dark:text-white block">
+                    {badge.title}
+                  </p>
+                  <p className="text-[11px] text-[#52525B] dark:text-zinc-400 block leading-relaxed">
+                    {badge.subtitle}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-[13px] font-bold text-[#111111] dark:text-white truncate">
-                  {badge.title}
-                </p>
-                <p className="text-[11px] text-[#52525B] dark:text-zinc-400 truncate leading-relaxed">
-                  {badge.subtitle}
-                </p>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </section>

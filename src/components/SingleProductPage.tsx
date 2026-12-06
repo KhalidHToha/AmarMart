@@ -132,7 +132,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
         <button
           type="button"
           onClick={onBackToHome}
-          className="mt-2 px-6 py-3 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+          className="mt-2 px-6 py-3 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-[0_4px_14px_rgba(225,29,72,0.35)] hover:shadow-[0_8px_24px_rgba(225,29,72,0.45)]"
         >
           Back to Home
         </button>
@@ -226,7 +226,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
           {/* Left: gallery */}
           <div className="lg:col-span-6 space-y-3">
             <div
-              className="relative aspect-square rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] p-6 overflow-hidden"
+              className="relative aspect-square rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 bg-white dark:bg-[#141417] p-6 overflow-hidden shadow-[0_2px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_16px_rgba(0,0,0,0.3)] transition-colors"
               onMouseEnter={() => setZoomed(true)}
               onMouseLeave={() => setZoomed(false)}
             >
@@ -252,7 +252,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                     onClick={() => setActiveImage(idx)}
                     aria-label={`Show image ${idx + 1}`}
                     aria-pressed={activeImage === idx}
-                    className={`w-16 h-16 shrink-0 rounded-md border bg-white dark:bg-[#141417] p-1 flex items-center justify-center overflow-hidden cursor-pointer ${
+                    className={`w-16 h-16 shrink-0 rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 bg-white dark:bg-[#141417] p-1 flex items-center justify-center overflow-hidden cursor-pointer ${
                       activeImage === idx
                         ? 'border-[#111827] dark:border-white ring-1 ring-[#111827] dark:ring-white'
                         : 'border-[#E4E4E7] dark:border-[#27272A] hover:border-[#111827] dark:hover:border-white'
@@ -268,7 +268,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
           {/* Right: purchase box */}
           <div className="lg:col-span-6 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-1 rounded-md bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] text-[11px] font-extrabold uppercase tracking-wider text-[#111111] dark:text-white">
+              <span className="px-2.5 py-1 rounded-xl bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 text-[11px] font-extrabold uppercase tracking-wider text-[#111111] dark:text-white">
                 {product.brand}
               </span>
               {product.isNew && (
@@ -316,7 +316,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
             </div>
 
             <div>
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-bold ${stockState.tone}`}>
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${stockState.tone}`}>
                 <i className="fa-solid fa-circle text-[6px]" aria-hidden="true" />
                 {stockState.label}
               </span>
@@ -360,10 +360,10 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                       role="radio"
                       aria-checked={tierIdx === idx}
                       onClick={() => setTierIdx(idx)}
-                      className={`min-w-[52px] h-10 px-3 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                      className={`min-w-[52px] h-10 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                         tierIdx === idx
-                          ? 'border-[#111827] dark:border-white bg-[#111827] dark:bg-white text-white dark:text-[#09090B]'
-                          : 'border-[#E4E4E7] dark:border-[#27272A] text-[#111111] dark:text-white hover:border-[#111827] dark:hover:border-white'
+                          ? 'border-[#111827] dark:border-white bg-[#111827] dark:bg-white text-white dark:text-[#09090B] shadow-[0_4px_14px_rgba(0,0,0,0.18)]'
+                          : 'border-[#E4E4E7]/70 dark:border-[#27272A]/80 text-[#111111] dark:text-white hover:border-[#111827] dark:hover:border-white hover:bg-[#FAF8F9] dark:hover:bg-[#141417]'
                       }`}
                     >
                       {opt.label}
@@ -377,7 +377,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
             {/* Quantity */}
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs font-bold text-[#111111] dark:text-white">Quantity</span>
-              <div className="inline-flex items-center rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417]">
+              <div className="inline-flex items-center rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 bg-white dark:bg-[#141417] shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -408,7 +408,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                 type="button"
                 onClick={handleOrderNow}
                 disabled={isOutOfStock}
-                className="min-h-[52px] px-5 py-3.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                className="min-h-[52px] px-5 py-3.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer shadow-[0_4px_14px_rgba(225,29,72,0.35)] hover:shadow-[0_8px_24px_rgba(225,29,72,0.45)]"
               >
                 Order Now
               </button>
@@ -416,7 +416,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                 type="button"
                 onClick={handleAddToCart}
                 disabled={isOutOfStock}
-                className="min-h-[52px] px-5 py-3.5 rounded-lg border-2 border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                className="min-h-[52px] px-5 py-3.5 rounded-xl border-2 border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 {addedNotice ? 'Added to cart' : 'Add to Cart'}
               </button>
@@ -428,10 +428,10 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                 type="button"
                 onClick={() => onToggleWishlist(product.id)}
                 aria-pressed={isWishlisted}
-                className={`inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                   isWishlisted
                     ? 'border-[#F9A8D4] dark:border-[#EC4899]/40 bg-[#FCE7F3] dark:bg-[#EC4899]/15 text-[#9D174D] dark:text-[#F43F5E]'
-                    : 'border-[#E4E4E7] dark:border-[#27272A] text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white'
+                    : 'border-[#E4E4E7]/70 dark:border-[#27272A]/80 text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white'
                 }`}
               >
                 <i className={`${isWishlisted ? 'fa-solid' : 'fa-regular'} fa-heart`} aria-hidden="true" />
@@ -441,7 +441,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                 type="button"
                 onClick={() => onToggleCompare(product)}
                 aria-pressed={isCompared}
-                className={`inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-2 h-10 px-4 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                   isCompared
                     ? 'border-[#BE185D] bg-[#FCE7F3] dark:bg-[#EC4899]/15 text-[#9D174D] dark:text-[#F43F5E]'
                     : 'border-[#E4E4E7] dark:border-[#27272A] text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white'
@@ -453,7 +453,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
               <button
                 type="button"
                 onClick={() => void handleCopy()}
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] text-xs font-bold text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white cursor-pointer"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] text-xs font-bold text-[#111111] dark:text-white hover:border-[#111111] dark:hover:border-white cursor-pointer"
               >
                 <i className={`fa-solid ${copied ? 'fa-check' : 'fa-link'}`} aria-hidden="true" />
                 {copied ? 'Link copied' : 'Copy product link'}
@@ -461,7 +461,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
               <button
                 type="button"
                 onClick={shareOnWhatsApp}
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#25D366] hover:bg-[#1EBE5A] text-white text-xs font-bold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#25D366] hover:bg-[#1EBE5A] text-white text-xs font-bold cursor-pointer transition-colors shadow-[0_4px_14px_rgba(37,211,102,0.35)] hover:shadow-[0_8px_24px_rgba(37,211,102,0.45)]"
               >
                 <i className="fa-brands fa-whatsapp" aria-hidden="true" />
                 Share on WhatsApp
@@ -475,7 +475,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
                 { icon: 'fa-solid fa-truck-fast', title: 'Fast delivery', sub: 'Dhaka & all districts' },
                 { icon: 'fa-solid fa-rotate', title: '7-day return', sub: 'Size & product exchange' },
               ].map((item) => (
-                <li key={item.title} className="flex items-center gap-2.5 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] p-3">
+                <li key={item.title} className="flex items-center gap-2.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] p-3">
                   <i className={`${item.icon} text-[#BE185D] dark:text-[#F43F5E]`} aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block text-xs font-bold text-[#111111] dark:text-white truncate">{item.title}</span>
@@ -488,7 +488,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
         </div>
 
         {/* Tabs */}
-        <section className="rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417]">
+        <section className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417]">
           <div role="tablist" aria-label="Product information" className="flex flex-wrap border-b border-[#E4E4E7] dark:border-[#27272A] px-2 sm:px-4">
             {TABS.map((t) => (
               <button
@@ -558,7 +558,7 @@ export const SingleProductPage: React.FC<SingleProductPageProps> = ({
 
             {tab === 'reviews' && (
               <div id="panel-reviews" role="tabpanel" aria-labelledby="tab-reviews" className="space-y-4 max-w-2xl">
-                <div className="flex flex-wrap items-center gap-4 rounded-lg bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] p-5">
+                <div className="flex flex-wrap items-center gap-4 rounded-xl bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
                   <span className="text-4xl font-extrabold tabular-nums text-[#111111] dark:text-white">{product.rating}</span>
                   <div className="space-y-1">
                     <Stars rating={product.rating} />

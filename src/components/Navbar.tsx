@@ -79,7 +79,7 @@ const AccountMenu: React.FC<{
 
   const first = name.split(' ')[0] || name;
   const item =
-    'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-xs font-semibold text-[#111111] dark:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#09090B] cursor-pointer';
+    'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-[#111111] dark:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#09090B] transition-colors cursor-pointer';
 
   return (
     <div ref={rootRef} className="relative md:pl-2 md:border-l md:border-[#E4E4E7] dark:md:border-[#27272A]">
@@ -89,7 +89,7 @@ const AccountMenu: React.FC<{
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${name}`}
-        className="flex items-center gap-2 min-h-[42px] pl-1 pr-2 py-1 rounded-lg hover:bg-[#FAF8F9] dark:hover:bg-[#141417] cursor-pointer"
+        className="flex items-center gap-2 min-h-[42px] pl-1 pr-2 py-1 rounded-xl hover:bg-[#FAF8F9] dark:hover:bg-[#141417] cursor-pointer"
       >
         <Avatar name={name} avatarUrl={avatarUrl} size="sm" />
         <span className="hidden md:inline text-xs font-bold text-[#111111] dark:text-white max-w-[90px] truncate">{name}</span>
@@ -100,7 +100,7 @@ const AccountMenu: React.FC<{
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-2 w-56 z-50 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-1.5"
+          className="absolute right-0 top-full mt-2 w-56 z-50 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] shadow-[0_16px_40px_rgba(0,0,0,0.16)] p-1.5"
         >
           <div className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#E4E4E7] dark:border-[#27272A] mb-1">
             <Avatar name={name} avatarUrl={avatarUrl} size="md" />
@@ -345,7 +345,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             ) : (
               <>
-                <div className="w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#0D0D0D] dark:bg-white flex items-center justify-center text-white dark:text-[#09090B] group-hover:bg-[#9D174D] dark:group-hover:bg-[#F43F5E] dark:group-hover:text-white transition-colors">
+                <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-[#0D0D0D] dark:bg-white flex items-center justify-center text-white dark:text-[#09090B] group-hover:bg-[#9D174D] dark:group-hover:bg-[#F43F5E] dark:group-hover:text-white transition-colors">
                   <i className="fa-solid fa-bag-shopping text-sm md:text-base" aria-hidden="true" />
                 </div>
                 <span className="text-lg sm:text-xl md:text-[22px] font-extrabold tracking-tight text-[#111111] dark:text-white whitespace-nowrap">
@@ -365,7 +365,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onApplySearch(e.target.value)}
                 placeholder="Search panjabi, jamdani, earbuds, air fryer, honey..."
-                className="w-full h-[42px] pl-4 pr-12 text-sm bg-[#FAF8F9] dark:bg-[#141417] border border-[#E4E4E7] dark:border-[#27272A] text-[#111111] dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 rounded-lg focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E] focus:bg-white dark:focus:bg-[#141417] transition-colors"
+                className="w-full h-[42px] pl-4 pr-12 text-sm bg-[#FAF8F9] dark:bg-[#141417] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 text-[#111111] dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 rounded-xl focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E] focus:bg-white dark:focus:bg-[#141417] transition-colors"
               />
               {searchQuery && (
                 <button
@@ -380,15 +380,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="submit"
                 aria-label="Search products"
-                className="absolute right-0 top-0 h-[42px] w-11 bg-[#0D0D0D] dark:bg-white hover:bg-[#9D174D] dark:hover:bg-[#F43F5E] text-white dark:text-[#09090B] dark:hover:text-white rounded-r-lg flex items-center justify-center transition-colors cursor-pointer"
-              >
+                className="absolute right-0 top-0 h-[42px] w-11 bg-[#0D0D0D] dark:bg-white hover:bg-[#9D174D] dark:hover:bg-[#F43F5E] text-white dark:text-[#09090B] dark:hover:text-white rounded-r-xl flex items-center justify-center transition-colors cursor-pointer shadow-[0_4px_14px_rgba(0,0,0,0.12)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
                 <i className="fa-solid fa-magnifying-glass text-sm" aria-hidden="true" />
               </button>
             </form>
 
             {/* Instant Search Dropdown */}
             {searchFocused && searchQuery.trim().length > 0 && (
-              <div className="absolute left-0 right-0 top-11 bg-white dark:bg-[#141417] border border-[#E4E4E7] dark:border-[#27272A] rounded-lg shadow-lg overflow-hidden z-50">
+              <div className="absolute left-0 right-0 top-11 bg-white dark:bg-[#141417] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.14)] overflow-hidden z-50">
                 {searchResults.length > 0 ? (
                   <div className="divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
                     {searchResults.map((item) => (
@@ -430,7 +429,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenTrackOrder}
-              className="hidden md:flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-[#FAF8F9] dark:hover:bg-[#141417] hover:text-[#BE185D] dark:hover:text-[#F43F5E] transition-colors cursor-pointer whitespace-nowrap"
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-[#FAF8F9] dark:hover:bg-[#141417] hover:text-[#BE185D] dark:hover:text-[#F43F5E] transition-colors cursor-pointer whitespace-nowrap"
               aria-label="Track Order"
             >
               <i className="fa-solid fa-truck-fast text-[15px]" aria-hidden="true" />
@@ -441,7 +440,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenWishlist}
-              className="hidden md:flex relative items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-[#FAF8F9] dark:hover:bg-[#141417] hover:text-[#BE185D] dark:hover:text-[#F43F5E] transition-colors cursor-pointer whitespace-nowrap"
+              className="hidden md:flex relative items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-[#52525B] dark:text-zinc-300 hover:bg-[#FAF8F9] dark:hover:bg-[#141417] hover:text-[#BE185D] dark:hover:text-[#F43F5E] transition-colors cursor-pointer whitespace-nowrap"
               aria-label="Open wishlist"
             >
               <i className="fa-regular fa-heart text-[15px]" aria-hidden="true" />
@@ -459,7 +458,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="hidden md:flex w-9 h-9 rounded-lg items-center justify-center border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#141417] text-[#111111] dark:text-amber-400 hover:border-[#BE185D] dark:hover:border-[#F43F5E] transition-all cursor-pointer shrink-0"
+              className="hidden md:flex w-9 h-9 rounded-xl items-center justify-center border border-[#E4E4E7]/70 dark:border-[#27272A]/80 bg-[#FAF8F9] dark:bg-[#141417] text-[#111111] dark:text-amber-400 hover:border-[#BE185D] dark:hover:border-[#F43F5E] transition-all cursor-pointer shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
             >
               {theme === 'dark' ? (
                 <i
@@ -475,7 +474,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative flex items-center gap-1.5 min-h-[42px] px-2.5 rounded-lg text-xs font-semibold text-[#111111] dark:text-zinc-200 hover:bg-[#FAF8F9] dark:hover:bg-[#141417] hover:text-[#BE185D] dark:hover:text-[#F43F5E] transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="relative flex items-center gap-1.5 min-h-[42px] px-2.5 rounded-xl text-xs font-semibold text-[#111111] dark:text-zinc-200 hover:bg-[#FAF8F9] dark:hover:bg-[#141417] hover:text-[#BE185D] dark:hover:text-[#F43F5E] transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
               aria-label="Open shopping cart"
             >
               <i className="fa-solid fa-cart-shopping text-[16px] md:text-[15px]" aria-hidden="true" />
@@ -504,7 +503,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="flex items-center gap-1.5 min-h-[42px] px-3 md:px-4 py-1.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-[11px] md:text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1.5 min-h-[42px] px-3 md:px-4 py-1.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-[11px] md:text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(225,29,72,0.35)] hover:shadow-[0_8px_24px_rgba(225,29,72,0.45)]"
               >
                 <i className="fa-solid fa-user text-[11px] md:text-xs" aria-hidden="true" />
                 <span>Login</span>
@@ -515,7 +514,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden min-h-[42px] w-[42px] rounded-lg text-[#111111] dark:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#141417] flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer"
+              className="md:hidden min-h-[42px] w-[42px] rounded-xl text-[#111111] dark:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#141417] flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer"
               aria-label="Open mobile menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -634,7 +633,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     />
                   ) : (
                     <>
-                      <div className="w-8 h-8 rounded-lg bg-[#0D0D0D] dark:bg-white flex items-center justify-center text-white dark:text-[#09090B]">
+                      <div className="w-8 h-8 rounded-xl bg-[#0D0D0D] dark:bg-white flex items-center justify-center text-white dark:text-[#09090B]">
                         <i className="fa-solid fa-bag-shopping text-sm" aria-hidden="true" />
                       </div>
                       <span className="text-lg font-extrabold tracking-tight text-[#111111] dark:text-white">
@@ -649,7 +648,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={toggleTheme}
                     aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                     title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                    className="w-9 h-9 rounded-lg flex items-center justify-center border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-amber-400 hover:border-[#BE185D] dark:hover:border-[#F43F5E] transition-all cursor-pointer shrink-0"
+                    className="w-9 h-9 rounded-xl flex items-center justify-center border border-[#E4E4E7]/70 dark:border-[#27272A]/80 bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-amber-400 hover:border-[#BE185D] dark:hover:border-[#F43F5E] transition-all cursor-pointer shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
                   >
                     {theme === 'dark' ? (
                       <i
@@ -664,7 +663,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
                     aria-label="Close mobile menu"
-                    className="w-9 h-9 rounded-lg text-[#52525B] dark:text-zinc-400 hover:text-[#111111] dark:hover:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#27272A] flex items-center justify-center cursor-pointer"
+                    className="w-9 h-9 rounded-xl text-[#52525B] dark:text-zinc-400 hover:text-[#111111] dark:hover:text-white hover:bg-[#FAF8F9] dark:hover:bg-[#27272A] flex items-center justify-center cursor-pointer"
                   >
                     <i className="fa-solid fa-xmark text-lg" aria-hidden="true" />
                   </button>
@@ -690,7 +689,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       value={searchQuery}
                       onChange={(e) => onApplySearch(e.target.value)}
                       placeholder="Search panjabi, jamdani, gadgets, honey..."
-                      className="w-full h-11 pl-3.5 pr-12 text-sm bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] text-[#111111] dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 rounded-lg focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]"
+                      className="w-full h-11 pl-3.5 pr-12 text-sm bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 text-[#111111] dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 rounded-xl focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]"
                     />
                     {searchQuery && (
                       <button
@@ -713,7 +712,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                   {/* Live Search Results inside Drawer */}
                   {searchQuery.trim().length > 0 && (
-                    <div className="rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] divide-y divide-[#E4E4E7] dark:divide-[#27272A] overflow-hidden">
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] divide-y divide-[#E4E4E7] dark:divide-[#27272A] shadow-[0_12px_24px_rgba(0,0,0,0.1)] overflow-hidden">
                       {searchResults.length > 0 ? (
                         searchResults.map((item) => (
                           <button
@@ -759,7 +758,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onOpenWishlist();
                       }}
-                      className="min-h-[48px] px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] hover:border-[#BE185D] dark:hover:border-[#F43F5E] flex items-center justify-between gap-2 text-xs font-bold text-[#111111] dark:text-white cursor-pointer"
+                      className="min-h-[48px] px-3.5 py-2.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] hover:border-[#BE185D] dark:hover:border-[#F43F5E] flex items-center justify-between gap-2 text-xs font-bold text-[#111111] dark:text-white cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2">
                         <i className="fa-regular fa-heart text-sm text-[#BE185D] dark:text-[#F43F5E]" aria-hidden="true" />
@@ -778,7 +777,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onOpenTrackOrder();
                       }}
-                      className="min-h-[48px] px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] hover:border-[#BE185D] dark:hover:border-[#F43F5E] flex items-center gap-2 text-xs font-bold text-[#111111] dark:text-white cursor-pointer"
+                      className="min-h-[48px] px-3.5 py-2.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] hover:border-[#BE185D] dark:hover:border-[#F43F5E] flex items-center gap-2 text-xs font-bold text-[#111111] dark:text-white cursor-pointer"
                     >
                       <i className="fa-solid fa-truck-fast text-sm text-[#BE185D] dark:text-[#F43F5E]" aria-hidden="true" />
                       <span>Track Order</span>
@@ -800,11 +799,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                           onSelectNavCategory(cat.categoryKey, cat.label);
                           setMobileMenuOpen(false);
                         }}
-                        className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:border-[#BE185D] dark:hover:border-[#F43F5E] hover:bg-[#FCE7F3]/40 dark:hover:bg-[#27272A]/60 flex items-center justify-between text-xs font-bold text-[#111111] dark:text-white transition-colors cursor-pointer"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:border-[#BE185D] dark:hover:border-[#F43F5E] hover:bg-[#FCE7F3]/40 dark:hover:bg-[#27272A]/60 flex items-center justify-between text-xs font-bold text-[#111111] dark:text-white transition-colors cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2.5">
                           <span
-                            className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+                            className="w-7 h-7 rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 flex items-center justify-center shrink-0"
                             style={{ backgroundColor: `${cat.accent}18`, color: cat.accent }}
                           >
                             <i className={`${cat.iconName} text-xs`} aria-hidden="true" />
@@ -820,7 +819,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onNavigateSection('flash-sale');
                         setMobileMenuOpen(false);
                       }}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-gradient-to-r from-[#0D0D0D] to-[#3B071E] text-white flex items-center justify-between text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#0D0D0D] to-[#3B071E] text-white flex items-center justify-between text-xs font-extrabold uppercase tracking-wider cursor-pointer shadow-[0_4px_14px_rgba(0,0,0,0.18)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.24)]"
                     >
                       <span className="inline-flex items-center gap-2">
                         <i className="fa-solid fa-fire text-[#F43F5E]" aria-hidden="true" />
@@ -845,7 +844,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               onOpenPage(page.slug);
                               setMobileMenuOpen(false);
                             }}
-                            className="min-h-[40px] px-3 py-2 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] text-left text-[11px] font-bold text-[#111111] dark:text-white hover:border-[#BE185D] cursor-pointer"
+                            className="min-h-[40px] px-3 py-2 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141417] text-left text-[11px] font-bold text-[#111111] dark:text-white hover:border-[#BE185D] cursor-pointer"
                           >
                             {page.title}
                           </button>

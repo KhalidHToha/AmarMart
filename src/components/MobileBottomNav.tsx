@@ -59,7 +59,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 type="button"
                 onClick={() => setCategoriesSheetOpen(false)}
                 aria-label="Close categories menu"
-                className="w-10 h-10 rounded-lg bg-[#FAF8F9] dark:bg-[#09090B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-[#111111] dark:text-zinc-200 flex items-center justify-center active:scale-[0.98] transition-all cursor-pointer"
+                className="w-10 h-10 rounded-xl bg-[#FAF8F9] dark:bg-[#09090B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-[#111111] dark:text-zinc-200 flex items-center justify-center active:scale-[0.98] transition-all cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
               >
                 <i className="fa-solid fa-xmark text-lg" aria-hidden="true" />
               </button>
@@ -74,10 +74,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     setCategoriesSheetOpen(false);
                     onSelectCategory(cat);
                   }}
-                  className="min-h-[56px] p-3 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] active:scale-[0.98] active:bg-[#FCE7F3] dark:active:bg-[#27272A] active:border-[#BE185D] dark:active:border-[#F43F5E] flex items-center gap-2.5 text-left transition-all cursor-pointer"
+                  className="min-h-[56px] p-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] active:scale-[0.98] active:bg-[#FCE7F3] dark:active:bg-[#27272A] active:border-[#BE185D] dark:active:border-[#F43F5E] flex items-center gap-2.5 text-left transition-all cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
                 >
                   <div
-                    className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                     style={{ backgroundColor: `${cat.accent}18`, color: cat.accent }}
                   >
                     <i className={`${cat.iconName} text-base`} aria-hidden="true" />

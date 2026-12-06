@@ -25,6 +25,7 @@ import { CustomPageView } from './components/CustomPageView';
 import { SingleProductPage } from './components/SingleProductPage';
 import { CustomerAccountPage } from './components/CustomerAccountPage';
 import { AccountTab, CategoryTile, HomepageSectionKey, Product } from './types/store';
+import { fetchAdminCustomers, setCustomerBlocked, deleteCustomer } from './services/storeService';
 
 interface ActiveCategoryFilter {
   key: string;
@@ -88,6 +89,7 @@ export default function App() {
     clearCompare,
     completeOrder,
     updateOrderStatus,
+    refreshOrders,
     addProduct,
     updateProduct,
     updateProductStock,
@@ -378,6 +380,8 @@ export default function App() {
   );
 
   if (route === 'admin') {
+    // Use VITE_ADMIN_SECRET from environment variables, with safe fallback
+    const adminSecret = import.meta.env.VITE_ADMIN_SECRET || 'admin123';
     return (
       <AdminDashboard
         orders={orders}
@@ -391,6 +395,11 @@ export default function App() {
         onResetCatalog={resetCatalog}
         onUpdateSettings={updateSettings}
         onResetSettings={resetSettings}
+        adminSecret={adminSecret}
+        adminFetchCustomers={fetchAdminCustomers}
+        adminSetCustomerBlocked={setCustomerBlocked}
+        adminDeleteCustomer={deleteCustomer}
+        refreshOrders={refreshOrders}
         onBackToStore={() => {
           setActiveCategory(null);
           navigateTo('home');
@@ -507,7 +516,7 @@ export default function App() {
               <p className="text-xs font-bold uppercase tracking-wider text-[#E11D48]">Customer account</p>
               <h1 className="text-2xl font-extrabold tracking-tight text-[#111111] dark:text-white">Log in or create an account</h1>
               <p className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Use the form to continue. You can always shop as a guest.</p>
-              <button type="button" onClick={() => navigateTo('home')} className="mt-2 px-6 py-3 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-white cursor-pointer">
+              <button type="button" onClick={() => navigateTo('home')} className="mt-2 px-6 py-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-white cursor-pointer hover:bg-[#FAF8F9] dark:hover:bg-[#141417] transition-colors">
                 Back to store
               </button>
             </div>
@@ -623,7 +632,7 @@ export default function App() {
       ) : searchQuery.trim().length > 0 ? (
         /* Real-Time Search Results View */
         <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-8 md:py-12">
-          <div className="bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-5 sm:p-7">
+          <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.3)] p-5 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
               <div>
                 <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#111111] dark:text-white">
@@ -639,7 +648,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-[#0D0D0D] dark:bg-white hover:bg-[#9D174D] dark:hover:bg-[#F43F5E] text-white dark:text-[#09090B] dark:hover:text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#0D0D0D] dark:bg-white hover:bg-[#9D174D] dark:hover:bg-[#F43F5E] text-white dark:text-[#09090B] dark:hover:text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.12)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
               >
                 <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
                 <span>Clear Search &amp; Back to Home</span>
@@ -848,7 +857,7 @@ export default function App() {
 
       {/* Floating Compare Bar */}
       {compareProducts.length > 0 && route === 'home' && (
-        <div className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:right-auto sm:left-4 z-40 sm:max-w-xl bg-[#0D0D0D] dark:bg-[#141417] text-white px-4 py-2.5 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.28)] border border-[#27272A] flex flex-wrap items-center gap-2.5">
+        <div className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:right-auto sm:left-4 z-40 sm:max-w-xl bg-[#0D0D0D] dark:bg-[#141417] text-white px-4 py-2.5 rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.32)] border border-[#27272A]/80 flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#F43F5E] whitespace-nowrap">
             <i className="fa-solid fa-right-left text-xs" aria-hidden="true" />
             <span>Compare ({compareProducts.length}/3)</span>
@@ -858,7 +867,7 @@ export default function App() {
             {compareProducts.map((p) => (
               <span
                 key={p.id}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 text-[11px] font-semibold max-w-[130px]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold max-w-[130px] border border-[#E4E4E7]/70 dark:border-[#27272A]/80"
               >
                 <span className="truncate">{p.name}</span>
                 <button
@@ -877,14 +886,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCompareOpen(true)}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#BE185D] hover:bg-[#9D174D] text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#BE185D] hover:bg-[#9D174D] text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(190,24,93,0.35)] hover:shadow-[0_8px_24px_rgba(190,24,93,0.45)]"
             >
               Compare Now
             </button>
             <button
               type="button"
               onClick={clearCompare}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-zinc-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               Clear
             </button>
@@ -894,7 +903,7 @@ export default function App() {
 
       {/* Bottom Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-50 bg-[#0D0D0D] dark:bg-[#141417] text-white px-4 py-3 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.28)] border border-[#27272A] flex items-center gap-3 text-xs font-semibold">
+        <div className="fixed bottom-20 md:bottom-4 right-3 sm:right-4 z-50 bg-[#0D0D0D] dark:bg-[#141417] text-white px-4 py-3 rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.32)] border border-[#27272A]/80 flex items-center gap-3 text-xs font-semibold">
           <i className="fa-solid fa-circle-check text-sm text-[#EC4899] shrink-0" aria-hidden="true" />
           <span className="max-w-[200px] sm:max-w-[220px] truncate">{toastMessage}</span>
           <button

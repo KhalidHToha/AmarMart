@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { formatBDT } from '../data/catalog';
 import {
@@ -43,6 +43,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onOrderComplete,
 }) => {
   const { settings, customer } = useStore();
+  const enabledGateways = useMemo(() => settings.paymentGateways.filter((g) => g.enabled), [settings.paymentGateways]);
 
   // Logged-in customers start with their saved details. The fields stay editable, and the
   // values are read once at mount, so a profile edit elsewhere never overwrites this checkout.
@@ -269,7 +270,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   if (confirmedOrder) {
     return (
       <main className="max-w-2xl mx-auto px-4 sm:px-6 py-8 md:py-12">
-        <div className="bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] p-6 sm:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-6">
+        <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-6 sm:p-8 shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.3)] space-y-6">
           <div className="text-center space-y-2.5">
             <div className="w-20 h-20 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
               <i className="fa-solid fa-circle-check text-2xl" aria-hidden="true" />
@@ -286,7 +287,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </p>
           </div>
 
-          <div className="rounded-lg bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-xl bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
               <p className="text-[#52525B] dark:text-[#A1A1AA]">Delivery Address</p>
               <p className="font-semibold text-[#111111] dark:text-white mt-0.5">
@@ -342,7 +343,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             <button
               type="button"
               onClick={onBackToStore}
-              className="px-6 py-3 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              className="px-6 py-3 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
             >
               Continue Shopping on {settings.storeName}
             </button>
@@ -371,7 +372,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       </div>
 
       {items.length === 0 ? (
-        <div className="bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-10 text-center space-y-4">
+        <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.3)] p-10 text-center space-y-4">
           <h1 className="text-xl font-extrabold tracking-tight text-[#111111] dark:text-white">Your checkout bag is empty</h1>
           <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
             Add at least one item to your bag before placing an order.
@@ -379,7 +380,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           <button
             type="button"
             onClick={onBackToStore}
-            className="min-h-[42px] px-5 py-2.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer"
+            className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer"
           >
             Browse Products
           </button>
@@ -389,7 +390,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           {/* Left Column: Customer Info, Delivery & Payment */}
           <div className="lg:col-span-7 space-y-5">
             {/* Step 1: Customer Information */}
-            <div className="bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-5 sm:p-6 space-y-4">
+            <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.3)]">
               <div className="flex items-center gap-2 border-b border-[#E4E4E7] dark:border-[#27272A] pb-3">
                 <span className="w-6 h-6 rounded-full bg-[#0D0D0D] dark:bg-[#F43F5E] text-white text-xs font-bold flex items-center justify-center">
                   1
@@ -409,7 +410,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="e.g., Tanvir Ahmed"
-                    className={`w-full h-12 sm:h-10 px-3.5 rounded-lg border text-base sm:text-sm text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 focus:outline-none ${
+                    className={`w-full h-12 sm:h-10 px-3.5 rounded-xl border text-base sm:text-sm text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 focus:outline-none ${
                       errors.customerName
                         ? 'border-[#BE185D] dark:border-[#F43F5E] bg-[#FCE7F3]/30 dark:bg-[#EC4899]/10'
                         : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]'
@@ -433,7 +434,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="01XXXXXXXXX"
-                    className={`w-full h-12 sm:h-10 px-3.5 rounded-lg border text-base sm:text-sm font-mono-num text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 focus:outline-none ${
+                    className={`w-full h-12 sm:h-10 px-3.5 rounded-xl border text-base sm:text-sm font-mono-num text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 focus:outline-none ${
                       errors.phone
                         ? 'border-[#BE185D] dark:border-[#F43F5E] bg-[#FCE7F3]/30 dark:bg-[#EC4899]/10'
                         : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]'
@@ -456,7 +457,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <button
                     type="button"
                     onClick={() => handleZoneChange('inside-dhaka')}
-                    className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] ${
                       deliveryZone === 'inside-dhaka'
                         ? 'border-[#BE185D] dark:border-[#F43F5E] bg-[#FCE7F3]/40 dark:bg-[#EC4899]/10 ring-1 ring-[#BE185D] dark:ring-[#F43F5E]'
                         : 'border-[#E4E4E7] dark:border-[#27272A] hover:border-[#0D0D0D] dark:hover:border-white'
@@ -484,7 +485,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <button
                     type="button"
                     onClick={() => handleZoneChange('outside-dhaka')}
-                    className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] ${
                       deliveryZone === 'outside-dhaka'
                         ? 'border-[#BE185D] dark:border-[#F43F5E] bg-[#FCE7F3]/40 dark:bg-[#EC4899]/10 ring-1 ring-[#BE185D] dark:ring-[#F43F5E]'
                         : 'border-[#E4E4E7] dark:border-[#27272A] hover:border-[#0D0D0D] dark:hover:border-white'
@@ -522,7 +523,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       setDistrict(val);
                       setDeliveryZone(val === 'Dhaka' ? 'inside-dhaka' : 'outside-dhaka');
                     }}
-                    className="w-full h-12 sm:h-10 px-3 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] text-base sm:text-sm bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-white focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]"
+                    className="w-full h-12 sm:h-10 px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] text-base sm:text-sm bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-white focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]"
                   >
                     {BD_DISTRICTS.map((d) => (
                       <option key={d} value={d}>
@@ -541,7 +542,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="House #12, Road #4, Dhanmondi / Area & Thana"
-                    className={`w-full h-12 sm:h-10 px-3.5 rounded-lg border text-base sm:text-sm text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 focus:outline-none ${
+                    className={`w-full h-12 sm:h-10 px-3.5 rounded-xl border text-base sm:text-sm text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 focus:outline-none ${
                       errors.address
                         ? 'border-[#BE185D] dark:border-[#F43F5E] bg-[#FCE7F3]/30 dark:bg-[#EC4899]/10'
                         : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]'
@@ -557,7 +558,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </div>
 
             {/* Step 2: Payment Method */}
-            <div className="bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-5 sm:p-6 space-y-4">
+            <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.3)]">
               <div className="flex items-center gap-2 border-b border-[#E4E4E7] dark:border-[#27272A] pb-3">
                 <span className="w-6 h-6 rounded-full bg-[#0D0D0D] dark:bg-[#F43F5E] text-white text-xs font-bold flex items-center justify-center">
                   2
@@ -573,7 +574,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               {/* Macy's-style accordion: one bordered container; only the selected row
                   expands. Logo sits on the right of each header for a clean, high-trust look. */}
-              <div className="border border-zinc-300 dark:border-zinc-700 rounded-lg divide-y divide-zinc-200 dark:divide-zinc-800 overflow-hidden bg-white dark:bg-[#09090B]" role="radiogroup" aria-label="Payment methods">
+              <div className="border border-[#E4E4E7]/70 dark:border-[#27272A]/80 rounded-xl divide-y divide-[#E4E4E7]/70 dark:divide-[#27272A]/80 overflow-hidden bg-white dark:bg-[#09090B]" role="radiogroup" aria-label="Payment methods">
                 {enabledGateways.map((gw) => {
                   const isSelected = selectedGatewayId === gw.id;
                   const isOpen = openGatewayId === gw.id;
@@ -637,7 +638,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
                           {/* Copyable account / wallet number for local methods */}
                           {!isIntl && gw.accountNumber && (
-                            <div className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-zinc-800/60 border border-zinc-300 dark:border-zinc-700 px-3 py-2.5">
+                            <div className="flex items-center justify-between gap-2 rounded-xl bg-white dark:bg-[#141417] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 px-3 py-2.5">
                               <div className="min-w-0">
                                 <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                                   {isIntl ? 'Account' : 'Send to'}
@@ -653,7 +654,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                   setCopiedGatewayId(gw.id);
                                   window.setTimeout(() => setCopiedGatewayId(null), 1800);
                                 }}
-                                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-400 dark:border-zinc-500 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
                               >
                                 <i className={`fa-solid ${copiedGatewayId === gw.id ? 'fa-check' : 'fa-copy'} text-[10px]`} aria-hidden="true" />
                                 {copiedGatewayId === gw.id ? 'Copied' : 'Copy'}
@@ -675,7 +676,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                   value={senderNumber}
                                   onChange={(e) => setSenderNumber(e.target.value)}
                                   placeholder="01XXXXXXXXX"
-                                  className={`w-full h-12 sm:h-10 px-3 rounded-md border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num focus:outline-none ${
+                                  className={`w-full h-12 sm:h-10 px-3 rounded-xl border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num focus:outline-none ${
                                     errors.senderNumber
                                       ? 'border-[#E11D48]'
                                       : 'border-zinc-300 dark:border-zinc-600 focus:border-[#18181B] dark:focus:border-white'
@@ -694,7 +695,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                   value={trxId}
                                   onChange={(e) => setTrxId(e.target.value)}
                                   placeholder="e.g., BKA8X92LMN"
-                                  className={`w-full h-12 sm:h-10 px-3 rounded-md border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num uppercase focus:outline-none ${
+                                  className={`w-full h-12 sm:h-10 px-3 rounded-xl border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num uppercase focus:outline-none ${
                                     errors.trxId
                                       ? 'border-[#E11D48]'
                                       : 'border-zinc-300 dark:border-zinc-600 focus:border-[#18181B] dark:focus:border-white'
@@ -722,7 +723,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                     setPaymentWindowOpened(false);
                                   }}
                                   placeholder="you@example.com"
-                                  className={`w-full h-12 sm:h-10 px-3 rounded-md border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm focus:outline-none ${
+                                  className={`w-full h-12 sm:h-10 px-3 rounded-xl border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm focus:outline-none ${
                                     errors.paymentEmail
                                       ? 'border-[#E11D48]'
                                       : 'border-zinc-300 dark:border-zinc-600 focus:border-[#18181B] dark:focus:border-white'
@@ -744,7 +745,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                                     setPaymentWindowOpened(false);
                                   }}
                                   placeholder="+1 555 123 4567"
-                                  className={`w-full h-12 sm:h-10 px-3 rounded-md border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num focus:outline-none ${
+                                  className={`w-full h-12 sm:h-10 px-3 rounded-xl border bg-white dark:bg-zinc-800/60 text-[#18181B] dark:text-white text-base sm:text-sm font-mono-num focus:outline-none ${
                                     errors.paymentPhone
                                       ? 'border-[#E11D48]'
                                       : 'border-zinc-300 dark:border-zinc-600 focus:border-[#18181B] dark:focus:border-white'
@@ -764,7 +765,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               type="button"
                               onClick={handleOpenPaymentLink}
                               disabled={!redirectTarget}
-                              className="w-full min-h-[52px] px-4 py-3.5 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer"
+                              className="w-full min-h-[52px] px-4 py-3.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer"
                             >
                               <i className="fa-solid fa-arrow-up-right-from-square text-sm" aria-hidden="true" />
                               <span>Pay via {gw.title}</span>
@@ -788,7 +789,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           </div>
 
           {/* Right Column: Sticky Order Summary */}
-          <div className="lg:col-span-5 bg-white dark:bg-[#141417] rounded-lg border border-[#E4E4E7] dark:border-[#27272A] shadow-[0_2px_10px_rgba(0,0,0,0.03)] p-5 sm:p-6 space-y-4 lg:sticky lg:top-28">
+          <div className="lg:col-span-5 bg-white dark:bg-[#141417] rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-5 sm:p-6 space-y-4 lg:sticky lg:top-28 shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.3)]">
             <h2 className="text-base font-extrabold tracking-tight text-[#111111] dark:text-white border-b border-[#E4E4E7] dark:border-[#27272A] pb-3">
               Order Summary ({items.reduce((a, b) => a + b.quantity, 0)} items)
             </h2>
@@ -799,7 +800,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   key={`${item.product.id}-${item.selectedVariant || 'def'}`}
                   className="flex items-center gap-3 pb-3 border-b border-[#E4E4E7] dark:border-[#27272A] last:border-0 last:pb-0"
                 >
-                  <div className="w-14 h-14 aspect-square rounded-lg bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="w-14 h-14 aspect-square rounded-xl bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A]/80 p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
                     <ProductVisual
                       type={item.product.visualType}
                       accentColor={item.product.accentColor}
@@ -818,7 +819,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       {formatBDT(item.product.price)} each
                     </p>
                     <div className="flex items-center gap-2 mt-1.5">
-                      <div className="inline-flex items-center border border-[#E4E4E7] dark:border-[#27272A] rounded-lg bg-white dark:bg-[#09090B]">
+                      <div className="inline-flex items-center border border-[#E4E4E7]/70 dark:border-[#27272A]/80 rounded-xl bg-white dark:bg-[#09090B]">
                         <button
                           type="button"
                           onClick={() => onUpdateQty(item.product.id, item.selectedVariant, -1)}
@@ -866,14 +867,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
                     placeholder="Coupon (AMAR10 / WELCOME100)"
-                    className="w-full h-12 sm:h-10 pl-8 pr-3 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 text-base sm:text-xs uppercase focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]"
+                    className="w-full h-12 sm:h-10 pl-8 pr-3 rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 bg-[#FAF8F9] dark:bg-[#09090B] text-[#111111] dark:text-white placeholder:text-[#52525B]/60 dark:placeholder:text-[#A1A1AA]/60 text-base sm:text-xs uppercase focus:outline-none focus:border-[#0D0D0D] dark:focus:border-[#F43F5E]"
                   />
                 </div>
                 {appliedCoupon ? (
                   <button
                     type="button"
                     onClick={handleClearPromo}
-                    className="px-4 h-12 sm:h-10 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] hover:border-[#BE185D] dark:hover:border-[#F43F5E] text-[#111111] dark:text-white hover:text-[#BE185D] dark:hover:text-[#F43F5E] text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    className="px-4 h-12 sm:h-10 rounded-xl border border-[#E4E4E7]/70 dark:border-[#27272A]/80 hover:border-[#BE185D] dark:hover:border-[#F43F5E] text-[#111111] dark:text-white hover:text-[#BE185D] dark:hover:text-[#F43F5E] text-xs font-bold uppercase tracking-wider cursor-pointer"
                   >
                     Remove
                   </button>
@@ -881,7 +882,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <button
                     type="button"
                     onClick={handleApplyPromo}
-                    className="px-4 h-12 sm:h-10 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                    className="px-4 h-12 sm:h-10 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
                   >
                     Apply
                   </button>
@@ -970,7 +971,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       <button
                         type="button"
                         onClick={handleConfirmOrder}
-                        className="w-full min-h-[52px] py-4 sm:py-3.5 px-4 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-extrabold uppercase tracking-wider tabular-nums transition-all active:scale-[0.98] cursor-pointer"
+                        className="w-full min-h-[52px] py-4 sm:py-3.5 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-extrabold uppercase tracking-wider tabular-nums transition-all active:scale-[0.98] cursor-pointer"
                       >
                         Confirm Order · {formatBDT(grandTotal)}
                       </button>
@@ -984,7 +985,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                 ) : (
                   <button
                     type="submit"
-                    className="w-full min-h-[52px] py-4 sm:py-3.5 px-4 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-extrabold uppercase tracking-wider tabular-nums transition-all active:scale-[0.98] cursor-pointer"
+                    className="w-full min-h-[52px] py-4 sm:py-3.5 px-4 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-extrabold uppercase tracking-wider tabular-nums transition-all active:scale-[0.98] cursor-pointer"
                   >
                     Place Order · Confirm {formatBDT(grandTotal)}
                   </button>

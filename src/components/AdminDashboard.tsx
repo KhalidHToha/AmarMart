@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { FEATURED_CATEGORIES, formatBDT } from '../data/catalog';
 import {
@@ -9,6 +9,8 @@ import {
   StoreSettings,
   VisualType,
 } from '../types/store';
+import { AdminCustomerRow } from '../types/store';
+import { fetchAdminCustomers, setCustomerBlocked, deleteCustomer, readLocalCustomers } from '../services/storeService';
 import { AdminAppearancePanel } from './AdminAppearancePanel';
 import { AdminPaymentGatewaysPanel } from './AdminPaymentGatewaysPanel';
 import { AdminPagesPanel } from './AdminPagesPanel';
@@ -28,6 +30,11 @@ interface AdminDashboardProps {
   onUpdateSettings: (settings: StoreSettings) => void;
   onResetSettings: () => void;
   onBackToStore: () => void;
+  adminSecret?: string;
+  adminFetchCustomers?: (secret: string) => Promise<AdminCustomerRow[]>;
+  adminSetCustomerBlocked?: (secret: string, id: string, blocked: boolean) => Promise<void>;
+  adminDeleteCustomer?: (secret: string, id: string) => Promise<void>;
+  refreshOrders?: () => Promise<void>;
 }
 
 type AdminTab = 'overview' | 'orders' | 'products' | 'customers' | 'payment' | 'pages' | 'appearance' | 'settings';
@@ -52,6 +59,11 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string; iconClass: s
     title: 'Payment Gateways & Checkout Methods',
     subtitle: 'Add, reorder, and toggle the checkout accordion payment options',
     iconClass: 'fa-solid fa-credit-card',
+  },
+  customers: {
+    title: 'Customers Management',
+    subtitle: 'View customer accounts, order history, and block/delete users',
+    iconClass: 'fa-solid fa-users',
   },
   pages: {
     title: 'Store Pages',
@@ -179,6 +191,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateSettings,
   onResetSettings,
   onBackToStore,
+  adminSecret,
+  adminFetchCustomers,
+  adminSetCustomerBlocked,
+  adminDeleteCustomer,
+  refreshOrders,
 }) => {
   const {
     appearance,
@@ -192,7 +209,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     isSeedingProducts,
     isRefreshingOrders,
     seedDemoProducts,
-    refreshOrders,
+    refreshOrders: refreshOrdersFromStore,
   } = useStore();
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -205,6 +222,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [quickSearch, setQuickSearch] = useState('');
   const [quickSearchFocused, setQuickSearchFocused] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  // Customers Tab State
+  const [customers, setCustomers] = useState<AdminCustomerRow[]>([]);
+  const [isFetchingCustomers, setIsFetchingCustomers] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState<'All' | 'Active' | 'Blocked'>('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleteTargetName, setDeleteTargetName] = useState<string>('');
 
   // Orders Tab Filters & Cash Memo Modal
   const [orderSearch, setOrderSearch] = useState('');
@@ -224,9 +252,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     if (isAuthenticated && isSupabaseConnected && (activeTab === 'overview' || activeTab === 'orders')) {
-      void refreshOrders();
+      if (refreshOrders) void refreshOrders();
     }
   }, [isAuthenticated, isSupabaseConnected, activeTab, refreshOrders]);
+
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'customers') {
+      void fetchCustomers();
+    }
+  }, [isAuthenticated, activeTab]);
 
   // Analytics KPIs
   const totalRevenue = useMemo(
@@ -346,6 +380,66 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setNotificationsOpen(false);
     setMobileSidebarOpen(false);
     setQuickSearch('');
+  };
+
+  // Show delete confirmation dialog
+  const openDeleteDialog = (id: string, name: string) => {
+    setDeleteTargetId(id);
+    setDeleteTargetName(name);
+    setShowDeleteConfirmation(true);
+  };
+
+  // Handle delete confirmation
+  const handleDeleteConfirm = async () => {
+    if (deleteTargetId && adminDeleteCustomer && adminSecret) {
+      await adminDeleteCustomer(adminSecret, deleteTargetId);
+      await fetchCustomers();
+      setShowDeleteConfirmation(false);
+      setDeleteTargetId(null);
+      setDeleteTargetName('');
+    }
+  };
+
+  // Handle delete cancellation
+  const handleDeleteCancel = () => {
+    setShowDeleteConfirmation(false);
+    setDeleteTargetId(null);
+    setDeleteTargetName('');
+  };
+
+  // Fetch customers from Supabase or local fallback
+  const fetchCustomers = async () => {
+    setIsFetchingCustomers(true);
+    try {
+      if (adminFetchCustomers && adminSecret) {
+        const result = await adminFetchCustomers(adminSecret);
+        setCustomers(result);
+        setTotalPages(Math.max(1, Math.ceil(result.length / 10)));
+        setCurrentPage(1);
+      } else {
+        setCustomers([]);
+        setTotalPages(1);
+        setCurrentPage(1);
+      }
+    } catch (error) {
+      // Supabase RPC failed (e.g. secret mismatch / RLS). Fall back to local
+      // customers so newly registered accounts remain visible in the admin.
+      try {
+        const local = readLocalCustomers().map((r) => {
+          const { salt: _s, passwordDigest: _p, ...account } = r;
+          return { ...account, orderCount: 0, totalSpent: 0 };
+        });
+        setCustomers(local as any);
+        setTotalPages(Math.max(1, Math.ceil(local.length / 10)));
+        setCurrentPage(1);
+      } catch {
+        setCustomers([]);
+        setTotalPages(1);
+        setCurrentPage(1);
+      }
+    } finally {
+      setIsFetchingCustomers(false);
+    }
   };
 
   const readImageFileAsDataUrl = (
@@ -1105,7 +1199,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => void refreshOrders()}
+                      onClick={() => { if (refreshOrders) void refreshOrders(); }}
                       disabled={isRefreshingOrders}
                       title="Sync latest orders from database"
                       className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 hover:border-[#111827] bg-white text-xs font-bold text-[#111111] transition-colors cursor-pointer disabled:opacity-60"
@@ -1547,6 +1641,244 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* ==================== TAB: PAYMENT GATEWAYS (standalone page) ==================== */}
           {activeTab === 'payment' && <AdminPaymentGatewaysPanel />}
+
+          {/* ==================== TAB 6: CUSTOMERS MANAGEMENT ==================== */}
+          {activeTab === 'customers' && (
+            <section className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs">
+              <div className="px-5 py-4 border-b border-gray-100 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-[#111111]">
+                      Customers ({customers.length})
+                    </h2>
+                    <p className="text-[11px] text-gray-500">
+                      Manage customer accounts, view order history, and block/unblock or delete users
+                    </p>
+                  </div>
+
+                  {/* Customer Search & Refresh */}
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-64">
+                      <i
+                        className="fa-solid fa-magnifying-glass text-xs text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={customerSearch}
+                        onChange={(e) => setCustomerSearch(e.target.value)}
+                        placeholder="Search by name, phone, email, district..."
+                        className="w-full h-9 pl-8 pr-3 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#111827]"
+                      />
+                      {customerSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomerSearch('')}
+                          aria-label="Clear customer search"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+                        >
+                          <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchCustomers()}
+                      disabled={isRefreshingOrders}
+                      title="Refresh customers list"
+                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 hover:border-[#111827] bg-white text-xs font-bold text-[#111111] transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <i
+                        className={`fa-solid fa-arrows-rotate text-xs ${
+                          isRefreshingOrders ? 'fa-spin' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="hidden sm:inline">Refresh</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Status/Filters */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {['All', ...['Active', 'Blocked']] .map((st) => {
+                    const count =
+                      st === 'All'
+                        ? customers.length
+                        : customers.filter((c) => c.isBlocked === (st === 'Blocked')).length;
+                    const active = filterStatus === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setFilterStatus(st as 'All' | 'Active' | 'Blocked')}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                          active
+                            ? 'bg-[#111827] text-white border-[#111827]'
+                            : 'bg-[#F3F4F6] text-gray-700 border-gray-200 hover:border-gray-400'
+                        }`}
+                      >
+                        {st} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Customers Table */}
+                {isFetchingCustomers ? (
+                  <div className="p-10 text-center">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500 mx-auto my-4" />
+                    <p className="text-xs text-gray-500">Loading customers...</p>
+                  </div>
+                ) : customers.length === 0 ? (
+                  <div className="p-10 text-center space-y-2">
+                    <i
+                      className="fa-solid fa-users text-3xl text-gray-300 mx-auto block"
+                      aria-hidden="true"
+                    />
+                    <p className="text-sm font-bold text-[#111111]">
+                      No customers found
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      Customers will appear here after accounts are created or imported.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {customers.map((customer) => (
+                      <div
+                        key={customer.id}
+                        className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start hover:bg-[#FAFAFB] transition-colors"
+                      >
+                        {/* Customer Info */}
+                        <div className="lg:col-span-4 space-y-1">
+                          <p className="text-sm font-medium text-[#111111] truncate">
+                            {customer.name}
+                          </p>
+                          <p className="text-xs font-mono-num text-gray-600">
+                            {customer.phone}
+                          </p>
+                          {customer.email && (
+                            <p className="text-[11px] text-gray-500">
+                              {customer.email}
+                            </p>
+                          )}
+                          {customer.district && (
+                            <p className="text-[11px] text-gray-400">
+                              District: {customer.district}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Order Stats & Block Status */}
+                        <div className="lg:col-span-4 space-y-1 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-500">Orders:</span>
+                            <span className="font-bold text-[#111D48] tabular-nums">
+                              {customer.orderCount}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-500">Spent:</span>
+                            <span className="font-bold text-[#E11D48] tabular-nums">
+                              {formatBDT(customer.totalSpent)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${customer.isBlocked ? 'bg-red-500 text-white' : 'bg-amber-50 text-[#E11D48]'}`}>
+                              {customer.isBlocked ? 'Blocked' : 'Active'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-2.5">
+                          {customer.isBlocked ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (adminSetCustomerBlocked && adminSecret) {
+                                  void adminSetCustomerBlocked(adminSecret, customer.id, false);
+                                  void fetchCustomers();
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-green-500 hover:border-[#111827] text-[11px] font-bold text-green-600 transition-colors cursor-pointer"
+                            >
+                              <i className="fa-solid fa-user-unlock text-xs" aria-hidden="true" />
+                              Unblock
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (adminSetCustomerBlocked && adminSecret) {
+                                  void adminSetCustomerBlocked(adminSecret, customer.id, true);
+                                  void fetchCustomers();
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500 hover:border-[#111827] text-[11px] font-bold text-red-600 transition-colors cursor-pointer"
+                            >
+                              <i className="fa-solid fa-user-lock text-xs" aria-hidden="true" />
+                              Block
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => openDeleteDialog(customer.id, customer.name)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500 hover:border-[#111827] bg-white text-[11px] font-bold text-red-600 transition-colors cursor-pointer"
+                          >
+                            <i className="fa-solid fa-trash text-xs" aria-hidden="true" />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Action Bar / Pagination */}
+                <div className="px-5 py-3 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  {isFetchingCustomers ? (
+                    <p className="text-xs text-gray-500">Updating...</p>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void fetchCustomers()}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        <i className="fa-solid fa-rotate text-xs" aria-hidden="true" />
+                        Refresh Customers
+                      </button>
+                    </>
+                  )}
+
+                  {/* Pagination */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-gray-500">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                      className="px-2 py-1 rounded border border-gray-200 text-[10px] font-bold text-gray-400 hover:text-gray-700 cursor-pointer"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                      className="px-2 py-1 rounded border border-gray-200 text-[10px] font-bold text-gray-400 hover:text-gray-700 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* ==================== TAB: STORE PAGES ==================== */}
           {activeTab === 'pages' && (

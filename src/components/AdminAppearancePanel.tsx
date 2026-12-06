@@ -133,6 +133,77 @@ export const AdminAppearancePanel: React.FC<AdminAppearancePanelProps> = ({
 
   const readFileAsDataUrl = (file: File | undefined, onLoaded: (url: string) => void) => {
     if (!file) return;
+
+    // Security validation: MIME type, size, and extension checks
+    const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+    const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+
+    // Check MIME type
+    if (!ALLOWED_MIME_TYPES.includes(file.type as typeof ALLOWED_MIME_TYPES[number])) {
+      console.warn(`[Security] Rejected file upload: invalid MIME type "${file.type}"`);
+      return;
+    }
+
+    // Check file size (2MB limit)
+    if (file.size > MAX_FILE_SIZE) {
+      console.warn(`[Security] Rejected file upload: file size ${file.size} bytes exceeds 2MB limit`);
+      return;
+    }
+
+    // Additional extension check as defense-in-depth
+    const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
+    const fileName = file.name.toLowerCase();
+    const hasValidExtension = allowedExtensions.some(ext => fileName.endsWith(ext));
+    if (!hasValidExtension) {
+      console.warn(`[Security] Rejected file upload: invalid file extension "${file.name}"`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onLoaded(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Favicon upload handler - allows PNG, SVG, ICO (but blocks HTML, script content)
+  const readFaviconAsDataUrl = (file: File | undefined, onLoaded: (url: string) => void) => {
+    if (!file) return;
+
+    // Favicon-specific allowed MIME types
+    const ALLOWED_FAVICON_MIME_TYPES = [
+      'image/png',
+      'image/svg+xml',
+      'image/x-icon',
+      'image/vnd.microsoft.icon',
+      'image/jpeg',
+      'image/webp'
+    ] as const;
+    const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+
+    // Check MIME type
+    if (!ALLOWED_FAVICON_MIME_TYPES.includes(file.type as typeof ALLOWED_FAVICON_MIME_TYPES[number])) {
+      console.warn(`[Security] Rejected favicon upload: invalid MIME type "${file.type}"`);
+      return;
+    }
+
+    // Check file size (2MB limit)
+    if (file.size > MAX_FILE_SIZE) {
+      console.warn(`[Security] Rejected favicon upload: file size ${file.size} bytes exceeds 2MB limit`);
+      return;
+    }
+
+    // Additional extension check
+    const allowedExtensions = ['.png', '.svg', '.ico', '.jpg', '.jpeg', '.webp'];
+    const fileName = file.name.toLowerCase();
+    const hasValidExtension = allowedExtensions.some(ext => fileName.endsWith(ext));
+    if (!hasValidExtension) {
+      console.warn(`[Security] Rejected favicon upload: invalid file extension "${file.name}"`);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -589,7 +660,7 @@ export const AdminAppearancePanel: React.FC<AdminAppearancePanelProps> = ({
                     accept="image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/webp"
                     className="sr-only"
                     onChange={(e) => {
-                      readFileAsDataUrl(e.target.files?.[0], (url) =>
+                      readFaviconAsDataUrl(e.target.files?.[0], (url) =>
                         setDraft((prev) => ({ ...prev, faviconUrl: url }))
                       );
                       e.target.value = '';

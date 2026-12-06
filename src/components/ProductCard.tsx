@@ -51,10 +51,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <article
-      className={`group relative bg-white dark:bg-[#141417] rounded-lg border p-3 sm:p-3.5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.45)] ${
+      className={`group relative bg-white dark:bg-[#141417] rounded-xl border p-4 sm:p-4.5 flex flex-col cursor-pointer transition-all duration-300 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_40px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_16px_40px_rgba(0,0,0,0.5)] ${
         isCompared
           ? 'border-[#BE185D] dark:border-[#F43F5E] ring-1 ring-[#BE185D]/30 dark:ring-[#F43F5E]/30'
-          : 'border-[#E4E4E7] dark:border-[#27272A] hover:border-[#0D0D0D]/40 dark:hover:border-zinc-600'
+          : 'border-[#E4E4E7] dark:border-[#27272A] hover:border-[#0D0D0D]/30 dark:hover:border-zinc-600'
       }`}
     >
       {/* Top Non-Intrusive Tags Row (never blocks product photo) */}
@@ -93,12 +93,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Clean Aspect-Square Image Stage with Smooth Zoom & Utility Controls */}
-      <div className="relative aspect-square bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A] p-4 rounded-md mb-3 flex items-center justify-center overflow-hidden">
+      <div className="relative aspect-square bg-[#FAF8F9] dark:bg-[#09090B] border border-[#E4E4E7]/70 dark:border-[#27272A] p-4 rounded-xl mb-3 flex items-center justify-center overflow-hidden">
         <a
           href={productHref}
           onClick={handleOpenPage}
           aria-label={`View ${product.name}`}
-          className="absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:outline-none"
+          className="absolute inset-0 z-0 rounded-xl focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:outline-none"
         />
         <div
           className={`relative pointer-events-none w-full h-full flex items-center justify-center transition-transform duration-300 ease-out group-hover:scale-105 ${
@@ -199,12 +199,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             type="button"
             disabled={isOutOfStock}
             onClick={handleAdd}
-            className={`w-full min-h-[42px] py-2 px-3 rounded-lg text-[11px] font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.98] whitespace-nowrap ${
+            className={`w-full min-h-[42px] py-2 px-3 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.98] whitespace-nowrap ${
               isOutOfStock
                 ? 'bg-zinc-100 dark:bg-[#27272A] text-zinc-400 dark:text-zinc-500 border border-[#E4E4E7] dark:border-[#27272A] cursor-not-allowed'
                 : justAdded
-                ? 'bg-[#BE185D] dark:bg-[#EC4899] text-white border border-[#BE185D] dark:border-[#EC4899] cursor-pointer'
-                : 'bg-[#E11D48] hover:bg-[#BE123C] border border-[#E11D48] hover:border-[#BE123C] text-white cursor-pointer'
+                ? 'bg-[#BE185D] dark:bg-[#EC4899] text-white border border-[#BE185D] dark:border-[#EC4899] cursor-pointer shadow-[0_4px_14px_rgba(190,24,93,0.35)]'
+                : 'bg-[#E11D48] hover:bg-[#BE123C] border border-[#E11D48] hover:border-[#BE123C] text-white cursor-pointer shadow-[0_4px_14px_rgba(225,29,72,0.35)] hover:shadow-[0_8px_24px_rgba(225,29,72,0.45)]'
             }`}
           >
             {isOutOfStock ? (

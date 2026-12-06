@@ -1,5 +1,6 @@
 import { ALL_PRODUCTS } from '../data/catalog';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { sanitizeImageUrl, sanitizeImageUrlWithFallback } from '../utils/imageSanitizer';
 import {
   AppearanceSettings,
   CartItem,
@@ -1117,14 +1118,25 @@ export const seedDemoProductsToStore = async (): Promise<SeedProductsResult> => 
   }
 };
 
-export const createProductInStore = async (product: Product): Promise<SupabaseWriteResult> => {
+export const createProductInStore = async (product: Product, adminSecret: string): Promise<SupabaseWriteResult> => {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, message: 'Supabase is not configured; product saved on this browser only.' };
   }
   try {
-    const { error } = await supabase.from('products').insert(mapProductToRow(product));
+    const row = mapProductToRow(product);
+    // Sanitize image URLs before sending to database
+    row.image_url = sanitizeImageUrl(row.image_url) ?? row.image_url;
+    row.gallery_images = row.gallery_images?.map(img => sanitizeImageUrl(img) ?? img).filter(Boolean) ?? [];
+
+    const { data, error } = await supabase.rpc('admin_create_product', {
+      p_secret: adminSecret,
+      p_product: row as Record<string, unknown>,
+    });
     if (error) {
       return reportSupabaseError('createProduct', error, 'Product was not saved to the database.');
+    }
+    if (data && !data.success) {
+      return { ok: false, message: data.message || 'Product was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1132,17 +1144,25 @@ export const createProductInStore = async (product: Product): Promise<SupabaseWr
   }
 };
 
-export const updateProductInStore = async (product: Product): Promise<SupabaseWriteResult> => {
+export const updateProductInStore = async (product: Product, adminSecret: string): Promise<SupabaseWriteResult> => {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, message: 'Supabase is not configured; change saved on this browser only.' };
   }
   try {
-    const { error } = await supabase
-      .from('products')
-      .update(mapProductToRow(product))
-      .eq('id', product.id);
+    const row = mapProductToRow(product);
+    // Sanitize image URLs before sending to database
+    row.image_url = sanitizeImageUrl(row.image_url) ?? row.image_url;
+    row.gallery_images = row.gallery_images?.map(img => sanitizeImageUrl(img) ?? img).filter(Boolean) ?? [];
+
+    const { data, error } = await supabase.rpc('admin_update_product', {
+      p_secret: adminSecret,
+      p_product: row as Record<string, unknown>,
+    });
     if (error) {
       return reportSupabaseError('updateProduct', error, 'Product change was not saved to the database.');
+    }
+    if (data && !data.success) {
+      return { ok: false, message: data.message || 'Product change was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1172,14 +1192,20 @@ export const updateProductStockInStore = async (
   }
 };
 
-export const deleteProductFromStore = async (productId: string): Promise<SupabaseWriteResult> => {
+export const deleteProductFromStore = async (productId: string, adminSecret: string): Promise<SupabaseWriteResult> => {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, message: 'Supabase is not configured; deletion applied on this browser only.' };
   }
   try {
-    const { error } = await supabase.from('products').delete().eq('id', productId);
+    const { data, error } = await supabase.rpc('admin_delete_product', {
+      p_secret: adminSecret,
+      p_product_id: productId,
+    });
     if (error) {
       return reportSupabaseError('deleteProduct', error, 'Product was not deleted from the database.');
+    }
+    if (data && !data.success) {
+      return { ok: false, message: data.message || 'Product was not deleted from the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1272,7 +1298,7 @@ const randomHex = (bytes: number): string => {
   return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
 };
 
-const readLocalCustomers = (): LocalCustomerRecord[] => {
+export const readLocalCustomers = (): LocalCustomerRecord[] => {
   try {
     const raw = localStorage.getItem(LOCAL_CUSTOMERS_KEY);
     const parsed = raw ? (JSON.parse(raw) as LocalCustomerRecord[]) : [];
@@ -1584,31 +1610,35 @@ export const createOrderInStore = async (order: OrderConfirmation): Promise<Supa
     return { ok: false, message: 'Supabase is not configured; order saved on this browser only.' };
   }
   try {
-    const { error } = await supabase.from('orders').insert({
-      order_code: order.orderId,
-      // Only logged-in orders carry an account id. Guest orders insert null.
-      customer_id: order.customerId ?? null,
-      customer_name: order.customerName,
-      phone: order.phone,
-      district: order.district,
-      address: order.address,
-      delivery_zone: order.deliveryZone,
-      delivery_charge: order.deliveryCharge,
-      payment_method: order.paymentMethod,
-      payment_method_title: order.paymentMethodTitle ?? null,
-      payment_gateway_type: order.paymentGatewayType ?? null,
-      bkash_number: order.bkashNumber ?? null,
-      trx_id: order.bkashTrxId ?? null,
-      payment_email: order.paymentEmail ?? null,
-      payment_phone: order.paymentPhone ?? null,
-      items: order.items,
-      subtotal: order.subtotal,
-      promo_discount: order.promoDiscount,
-      total_amount: order.total,
-      status: order.status,
+    // Use the guest checkout RPC for server-side price/qty validation
+    // For logged-in users, we still use the direct insert but the RPC handles both
+    const { data, error } = await supabase.rpc('rpc_create_order_guest', {
+      p_order_code: order.orderId,
+      p_customer_id: order.customerId ?? null,
+      p_customer_name: order.customerName,
+      p_phone: order.phone,
+      p_address: order.address,
+      p_district: order.district,
+      p_delivery_zone: order.deliveryZone,
+      p_delivery_charge: order.deliveryCharge,
+      p_payment_method: order.paymentMethod,
+      p_payment_method_title: order.paymentMethodTitle ?? null,
+      p_payment_gateway_type: order.paymentGatewayType ?? null,
+      p_bkash_number: order.bkashNumber ?? null,
+      p_trx_id: order.bkashTrxId ?? null,
+      p_payment_email: order.paymentEmail ?? null,
+      p_payment_phone: order.paymentPhone ?? null,
+      p_items: order.items,
+      p_subtotal: order.subtotal,
+      p_promo_discount: order.promoDiscount,
+      p_total_amount: order.total,
+      p_status: order.status,
     });
     if (error) {
       return reportSupabaseError('createOrder', error, 'Order was not saved to the database.');
+    }
+    if (data && !data.success) {
+      return { ok: false, message: data.message || 'Order was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1618,18 +1648,23 @@ export const createOrderInStore = async (order: OrderConfirmation): Promise<Supa
 
 export const updateOrderStatusInStore = async (
   orderId: string,
-  status: OrderStatus
+  status: OrderStatus,
+  adminSecret: string
 ): Promise<SupabaseWriteResult> => {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, message: 'Supabase is not configured; status saved on this browser only.' };
   }
   try {
-    const { error } = await supabase
-      .from('orders')
-      .update({ status })
-      .eq('order_code', orderId);
+    const { data, error } = await supabase.rpc('admin_update_order_status', {
+      p_secret: adminSecret,
+      p_order_code: orderId,
+      p_status: status,
+    });
     if (error) {
       return reportSupabaseError('updateOrderStatus', error, 'Order status was not saved to the database.');
+    }
+    if (data && !data.success) {
+      return { ok: false, message: data.message || 'Order status was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1736,7 +1771,8 @@ export const fetchStoreSettings = async (): Promise<StoreSettings> => {
 
 export const saveStoreSettingsToStore = async (
   settings: StoreSettings,
-  appearance?: AppearanceSettings
+  appearance?: AppearanceSettings,
+  adminSecret?: string
 ): Promise<SupabaseWriteResult> => {
   saveLocalStoreSettings(settings);
   if (appearance) {
@@ -1746,6 +1782,38 @@ export const saveStoreSettingsToStore = async (
     return { ok: false, message: 'Supabase is not configured; settings saved on this browser only.' };
   }
 
+  // Use the new admin RPC if adminSecret is provided
+  if (adminSecret) {
+    try {
+      // Sanitize hero banner image
+      const sanitizedHeroBanner = sanitizeImageUrl(settings.heroBannerImage) ?? settings.heroBannerImage;
+
+      const { data, error } = await supabase.rpc('admin_update_store_settings', {
+        p_secret: adminSecret,
+        p_store_name: settings.storeName,
+        p_helpline_number: settings.helplineNumber,
+        p_bkash_number: settings.bkashNumber,
+        p_inside_dhaka_fee: Math.max(0, settings.insideDhakaFee),
+        p_outside_dhaka_fee: Math.max(0, settings.outsideDhakaFee),
+        p_hero_headline: settings.heroHeadline,
+        p_hero_subtext: settings.heroSubtext,
+        p_hero_banner_image: sanitizedHeroBanner,
+        p_payment_gateways: settings.paymentGateways,
+        p_appearance_config: appearance ?? null,
+      });
+      if (error) {
+        return reportSupabaseError('saveStoreSettings', error, 'Settings were not saved to the database.');
+      }
+      if (data && !data.success) {
+        return { ok: false, message: data.message || 'Settings were not saved to the database.' };
+      }
+      return { ok: true };
+    } catch (err) {
+      return reportSupabaseError('saveStoreSettings', err, 'Settings were not saved to the database.');
+    }
+  }
+
+  // Fallback to direct table upsert (for backwards compatibility without adminSecret)
   const basePayload = {
     id: 1,
     store_name: settings.storeName,

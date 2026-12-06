@@ -176,9 +176,12 @@ on conflict (id) do nothing;
 -- =====================================================================
 grant usage on schema public to anon, authenticated;
 
-grant select, insert, update, delete on public.products to anon, authenticated;
-grant select, insert, update on public.orders to anon, authenticated;
-grant select, insert, update on public.store_settings to anon, authenticated;
+-- SECURITY FIX: anon/authenticated only get SELECT on tables.
+-- Mutations (INSERT/UPDATE/DELETE) MUST go through SECURITY DEFINER RPC functions
+-- that verify admin_secret or validate guest checkout data.
+grant select on public.products to anon, authenticated;
+grant select on public.orders to anon, authenticated;
+grant select on public.store_settings to anon, authenticated;
 
 -- =====================================================================
 -- 5. ROW LEVEL SECURITY & POLICIES
@@ -188,33 +191,26 @@ alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.store_settings enable row level security;
 
+-- SECURITY FIX: Only SELECT policies for anon/authenticated.
+-- All mutations go through SECURITY DEFINER RPC functions with admin_secret verification.
 drop policy if exists "Public read products" on public.products;
 drop policy if exists "Allow product insert" on public.products;
 drop policy if exists "Allow product update" on public.products;
 drop policy if exists "Allow product delete" on public.products;
 
 create policy "Public read products" on public.products for select using (true);
-create policy "Allow product insert" on public.products for insert with check (true);
-create policy "Allow product update" on public.products for update using (true) with check (stock >= 0);
-create policy "Allow product delete" on public.products for delete using (true);
 
 drop policy if exists "Allow order insert" on public.orders;
 drop policy if exists "Allow order read" on public.orders;
 drop policy if exists "Allow order status update" on public.orders;
 
-create policy "Allow order insert" on public.orders for insert with check (true);
 create policy "Allow order read" on public.orders for select using (true);
-create policy "Allow order status update" on public.orders for update
-  using (true)
-  with check (status in ('Pending','Awaiting Payment','Confirmed','Shipped','Delivered','Cancelled'));
 
 drop policy if exists "Public read store_settings" on public.store_settings;
 drop policy if exists "Allow store_settings insert" on public.store_settings;
 drop policy if exists "Allow store_settings update" on public.store_settings;
 
 create policy "Public read store_settings" on public.store_settings for select using (true);
-create policy "Allow store_settings insert" on public.store_settings for insert with check (id = 1);
-create policy "Allow store_settings update" on public.store_settings for update using (id = 1) with check (id = 1);
 
 -- =====================================================================
 -- 5. CUSTOMER ACCOUNTS
@@ -266,8 +262,11 @@ alter table public.customer_sessions enable row level security;
 revoke all on public.customers from anon, authenticated;
 revoke all on public.customer_sessions from anon, authenticated;
 
--- Admin secret lives in store_settings (single row). Set it once in the SQL editor:
---   update public.store_settings set admin_secret = 'choose-a-long-random-value' where id = 1;
+-- Admin secret lives in store_settings (single row).
+-- Set it via the Admin Dashboard or SQL editor using a secure random value:
+--   update public.store_settings set admin_secret = 'your-secure-random-secret' where id = 1;
+-- The frontend reads VITE_ADMIN_SECRET from environment variables at build time.
+-- NEVER hardcode secrets in source code. Use a password manager or secret generator.
 alter table public.store_settings add column if not exists admin_secret text;
 
 -- ---------------------------------------------------------------------
@@ -608,6 +607,455 @@ begin
 end;
 $$;
 
+-- =====================================================================
+-- 6. SECURITY DEFINER RPC FUNCTIONS FOR ADMIN MUTATIONS
+-- All mutations on products, orders, store_settings require admin_secret verification.
+-- These functions run with elevated privileges (SECURITY DEFINER) but validate the
+-- admin secret before performing any write operation.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- Product Admin Mutations
+-- ---------------------------------------------------------------------
+create or replace function public.admin_create_product(
+  p_secret text,
+  p_name text,
+  p_brand text,
+  p_sub_category text,
+  p_category_key text,
+  p_section text,
+  p_is_flash_sale boolean,
+  p_price integer,
+  p_original_price integer,
+  p_discount_percent integer,
+  p_warranty text,
+  p_badge_text text,
+  p_stock integer,
+  p_in_stock boolean,
+  p_rating numeric,
+  p_review_count integer,
+  p_visual_type text,
+  p_accent_color text,
+  p_secondary_color text,
+  p_image_url text,
+  p_specs jsonb,
+  p_colors jsonb,
+  p_sizes jsonb,
+  p_tags jsonb,
+  p_sku text,
+  p_description text,
+  p_gallery_images text[],
+  p_highlights text[],
+  p_is_active boolean,
+  p_is_new boolean,
+  p_is_featured boolean,
+  p_slug text
+)
+returns public.products
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_product public.products;
+begin
+  if not public.check_admin_secret(p_secret) then
+    raise exception 'Admin access denied.' using errcode = '42501';
+  end if;
+
+  -- Sanitize image URL
+  p_image_url := public.sanitize_image_url(p_image_url);
+
+  insert into public.products (
+    name, brand, sub_category, category_key, section, is_flash_sale,
+    price, original_price, discount_percent, warranty, badge_text,
+    stock, in_stock, rating, review_count, visual_type, accent_color,
+    secondary_color, image_url, specs, colors, sizes, tags,
+    sku, description, gallery_images, highlights,
+    is_active, is_new, is_featured, slug
+  ) values (
+    p_name, p_brand, p_sub_category, p_category_key, p_section, p_is_flash_sale,
+    p_price, p_original_price, p_discount_percent, p_warranty, p_badge_text,
+    p_stock, p_in_stock, p_rating, p_review_count, p_visual_type, p_accent_color,
+    p_secondary_color, p_image_url, p_specs, p_colors, p_sizes, p_tags,
+    p_sku, p_description, p_gallery_images, p_highlights,
+    p_is_active, p_is_new, p_is_featured, p_slug
+  ) returning * into v_product;
+
+  return v_product;
+end;
+$$;
+
+create or replace function public.admin_update_product(
+  p_secret text,
+  p_id text,
+  p_name text,
+  p_brand text,
+  p_sub_category text,
+  p_category_key text,
+  p_section text,
+  p_is_flash_sale boolean,
+  p_price integer,
+  p_original_price integer,
+  p_discount_percent integer,
+  p_warranty text,
+  p_badge_text text,
+  p_stock integer,
+  p_in_stock boolean,
+  p_rating numeric,
+  p_review_count integer,
+  p_visual_type text,
+  p_accent_color text,
+  p_secondary_color text,
+  p_image_url text,
+  p_specs jsonb,
+  p_colors jsonb,
+  p_sizes jsonb,
+  p_tags jsonb,
+  p_sku text,
+  p_description text,
+  p_gallery_images text[],
+  p_highlights text[],
+  p_is_active boolean,
+  p_is_new boolean,
+  p_is_featured boolean,
+  p_slug text
+)
+returns public.products
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_product public.products;
+begin
+  if not public.check_admin_secret(p_secret) then
+    raise exception 'Admin access denied.' using errcode = '42501';
+  end if;
+
+  -- Sanitize image URL
+  p_image_url := public.sanitize_image_url(p_image_url);
+
+  update public.products set
+    name = p_name,
+    brand = p_brand,
+    sub_category = p_sub_category,
+    category_key = p_category_key,
+    section = p_section,
+    is_flash_sale = p_is_flash_sale,
+    price = p_price,
+    original_price = p_original_price,
+    discount_percent = p_discount_percent,
+    warranty = p_warranty,
+    badge_text = p_badge_text,
+    stock = p_stock,
+    in_stock = p_in_stock,
+    rating = p_rating,
+    review_count = p_review_count,
+    visual_type = p_visual_type,
+    accent_color = p_accent_color,
+    secondary_color = p_secondary_color,
+    image_url = p_image_url,
+    specs = p_specs,
+    colors = p_colors,
+    sizes = p_sizes,
+    tags = p_tags,
+    sku = p_sku,
+    description = p_description,
+    gallery_images = p_gallery_images,
+    highlights = p_highlights,
+    is_active = p_is_active,
+    is_new = p_is_new,
+    is_featured = p_is_featured,
+    slug = p_slug
+  where id = p_id
+  returning * into v_product;
+
+  if not found then
+    raise exception 'Product not found.' using errcode = 'P0001';
+  end if;
+
+  return v_product;
+end;
+$$;
+
+create or replace function public.admin_delete_product(p_secret text, p_id text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.check_admin_secret(p_secret) then
+    raise exception 'Admin access denied.' using errcode = '42501';
+  end if;
+
+  delete from public.products where id = p_id;
+
+  if not found then
+    raise exception 'Product not found.' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- Order Admin Mutations
+-- ---------------------------------------------------------------------
+create or replace function public.admin_update_order_status(
+  p_secret text,
+  p_order_code text,
+  p_status text
+)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders;
+begin
+  if not public.check_admin_secret(p_secret) then
+    raise exception 'Admin access denied.' using errcode = '42501';
+  end if;
+
+  update public.orders set
+    status = p_status
+  where order_code = p_order_code
+  returning * into v_order;
+
+  if not found then
+    raise exception 'Order not found.' using errcode = 'P0001';
+  end if;
+
+  return v_order;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- Store Settings Admin Mutations
+-- ---------------------------------------------------------------------
+create or replace function public.admin_update_store_settings(
+  p_secret text,
+  p_store_name text,
+  p_helpline_number text,
+  p_bkash_number text,
+  p_inside_dhaka_fee integer,
+  p_outside_dhaka_fee integer,
+  p_hero_headline text,
+  p_hero_subtext text,
+  p_hero_banner_image text,
+  p_appearance_config jsonb,
+  p_payment_gateways jsonb,
+  p_admin_secret text
+)
+returns public.store_settings
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_settings public.store_settings;
+begin
+  if not public.check_admin_secret(p_secret) then
+    raise exception 'Admin access denied.' using errcode = '42501';
+  end if;
+
+  -- Sanitize hero banner image URL
+  p_hero_banner_image := public.sanitize_image_url(p_hero_banner_image);
+
+  update public.store_settings set
+    store_name = p_store_name,
+    helpline_number = p_helpline_number,
+    bkash_number = p_bkash_number,
+    inside_dhaka_fee = p_inside_dhaka_fee,
+    outside_dhaka_fee = p_outside_dhaka_fee,
+    hero_headline = p_hero_headline,
+    hero_subtext = p_hero_subtext,
+    hero_banner_image = p_hero_banner_image,
+    appearance_config = p_appearance_config,
+    payment_gateways = p_payment_gateways,
+    admin_secret = nullif(p_admin_secret, '')
+  where id = 1
+  returning * into v_settings;
+
+  if not found then
+    raise exception 'Store settings not found.' using errcode = 'P0001';
+  end if;
+
+  return v_settings;
+end;
+$$;
+
+-- =====================================================================
+-- 7. GUEST CHECKOUT RPC FUNCTION (Server-side price/qty validation)
+-- =====================================================================
+
+create or replace function public.rpc_create_order_guest(
+  p_customer_name text,
+  p_phone text,
+  p_district text,
+  p_address text,
+  p_delivery_zone text,
+  p_payment_method text,
+  p_payment_method_title text,
+  p_payment_gateway_type text,
+  p_bkash_number text,
+  p_trx_id text,
+  p_payment_email text,
+  p_payment_phone text,
+  p_items jsonb,
+  p_inside_dhaka_fee integer,
+  p_outside_dhaka_fee integer
+)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders;
+  v_order_code text;
+  v_subtotal integer := 0;
+  v_delivery_charge integer := 0;
+  v_promo_discount integer := 0;
+  v_total_amount integer := 0;
+  v_item record;
+  v_product public.products;
+  v_qty integer;
+  v_price integer;
+  v_original_price integer;
+  v_discount_percent integer;
+begin
+  -- Generate order code
+  v_order_code := 'AM' || to_char(now(), 'YYYYMMDD') || '-' || upper(substring(encode(gen_random_bytes(4), 'hex') from 1 for 6));
+
+  -- Validate and calculate totals server-side
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'Invalid items array.' using errcode = 'P0001';
+  end if;
+
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    -- Validate item structure
+    if not (v_item ? 'id' and v_item ? 'qty') then
+      raise exception 'Invalid item format.' using errcode = 'P0001';
+    end if;
+
+    v_qty := (v_item ->> 'qty')::integer;
+    if v_qty <= 0 then
+      raise exception 'Invalid quantity.' using errcode = 'P0001';
+    end if;
+
+    -- Fetch product from DB (server-side price validation)
+    select * into v_product from public.products where id = (v_item ->> 'id')::text;
+    if not found then
+      raise exception 'Product not found: %', (v_item ->> 'id') using errcode = 'P0001';
+    end if;
+
+    if not v_product.in_stock or v_product.stock < v_qty then
+      raise exception 'Insufficient stock for: %', v_product.name using errcode = 'P0001';
+    end if;
+
+    -- Use SERVER-SIDE prices, not client-provided
+    v_price := v_product.price;
+    v_original_price := v_product.original_price;
+    v_discount_percent := v_product.discount_percent;
+
+    v_subtotal := v_subtotal + (v_price * v_qty);
+  end loop;
+
+  -- Calculate delivery charge
+  if p_delivery_zone = 'inside-dhaka' then
+    v_delivery_charge := p_inside_dhaka_fee;
+  else
+    v_delivery_charge := p_outside_dhaka_fee;
+  end if;
+
+  -- Validate payment method for bKash
+  if p_payment_method = 'bkash' and (p_bkash_number is null or p_bkash_number = '') then
+    raise exception 'bKash number is required for bKash payment.' using errcode = 'P0001';
+  end if;
+
+  v_total_amount := v_subtotal + v_delivery_charge - v_promo_discount;
+  if v_total_amount < 0 then v_total_amount := 0; end if;
+
+  -- Create order with server-validated prices
+  insert into public.orders (
+    order_code, customer_name, phone, district, address, delivery_zone,
+    delivery_charge, payment_method, payment_method_title, payment_gateway_type,
+    bkash_number, trx_id, payment_email, payment_phone,
+    items, subtotal, promo_discount, total_amount, status
+  ) values (
+    v_order_code, p_customer_name, p_phone, p_district, p_address, p_delivery_zone,
+    v_delivery_charge, p_payment_method, p_payment_method_title, p_payment_gateway_type,
+    p_bkash_number, p_trx_id, p_payment_email, p_payment_phone,
+    p_items, v_subtotal, v_promo_discount, v_total_amount, 'Pending'
+  ) returning * into v_order;
+
+  -- Decrement stock (atomic with order creation)
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    v_qty := (v_item ->> 'qty')::integer;
+    update public.products
+    set stock = stock - v_qty,
+        in_stock = case when stock - v_qty <= 0 then false else in_stock end
+    where id = (v_item ->> 'id')::text;
+  end loop;
+
+  return v_order;
+end;
+$$;
+
+-- =====================================================================
+-- 8. IMAGE URL SANITIZATION HELPER (Database-side)
+-- =====================================================================
+
+create or replace function public.sanitize_image_url(p_url text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_trimmed text;
+  v_mime_type text;
+  v_base64 text;
+begin
+  if p_url is null then return null; end if;
+
+  v_trimmed := trim(p_url);
+  if v_trimmed = '' then return null; end if;
+
+  -- Block javascript: URLs
+  if lower(v_trimmed) like 'javascript:%' then return null; end if;
+
+  -- Handle data URLs
+  if v_trimmed like 'data:%' then
+    -- Parse data:image/...;base64,...
+    if v_trimmed ~ '^data:([a-zA-Z0-9+/.-]+);base64,(.+)$' then
+      v_mime_type := lower(substring(v_trimmed from '^data:([a-zA-Z0-9+/.-]+);base64,'));
+      -- Only allow safe raster MIME types
+      if v_mime_type in ('image/png', 'image/jpeg', 'image/webp', 'image/gif') then
+        -- Validate base64
+        begin
+          v_base64 := substring(v_trimmed from '^data:[a-zA-Z0-9+/.-]+;base64,(.+)$');
+          v_base64 := encode(decode(v_base64, 'base64'), 'escape');
+          return v_trimmed;
+        exception when others then
+          return null;
+        end;
+      end if;
+    end if;
+    return null;
+  end if;
+
+  -- Regular URLs: only allow HTTPS
+  if v_trimmed ~* '^https://' then
+    return v_trimmed;
+  end if;
+
+  return null;
+end;
+$$;
+
 -- Grants: only the functions are callable. The tables stay closed to anon/authenticated.
 grant execute on function public.register_customer(text, text, text, text) to anon, authenticated;
 grant execute on function public.login_customer(text, text) to anon, authenticated;
@@ -620,10 +1068,38 @@ grant execute on function public.admin_list_customers(text) to anon, authenticat
 grant execute on function public.admin_set_customer_blocked(text, uuid, boolean) to anon, authenticated;
 grant execute on function public.admin_delete_customer(text, uuid) to anon, authenticated;
 
+-- New admin mutation RPCs
+grant execute on function public.admin_create_product(
+  text, text, text, text, text, text, boolean, integer, integer, integer,
+  text, text, integer, boolean, numeric, integer, text, text, text, text,
+  jsonb, jsonb, jsonb, jsonb, text, text, text[], text[], boolean, boolean, boolean, text
+) to anon, authenticated;
+
+grant execute on function public.admin_update_product(
+  text, text, text, text, text, text, text, boolean, integer, integer, integer,
+  text, text, integer, boolean, numeric, integer, text, text, text, text,
+  jsonb, jsonb, jsonb, jsonb, text, text, text[], text[], boolean, boolean, boolean, text
+) to anon, authenticated;
+
+grant execute on function public.admin_delete_product(text, text) to anon, authenticated;
+grant execute on function public.admin_update_order_status(text, text, text) to anon, authenticated;
+grant execute on function public.admin_update_store_settings(
+  text, text, text, text, integer, integer, text, text, text, jsonb, jsonb, text
+) to anon, authenticated;
+
+-- Guest checkout RPC
+grant execute on function public.rpc_create_order_guest(
+  text, text, text, text, text, text, text, text, text, text, text, text, jsonb, integer, integer
+) to anon, authenticated;
+
+-- Image sanitization helper (callable by admin functions)
+grant execute on function public.sanitize_image_url(text) to anon, authenticated;
+
 -- Revoke the default PUBLIC execute on helpers that must never be called from the browser.
 revoke execute on function public.session_customer(text) from public, anon, authenticated;
 revoke execute on function public.check_admin_secret(text) from public, anon, authenticated;
 revoke execute on function public.customer_public(public.customers) from public, anon, authenticated;
+revoke execute on function public.sanitize_image_url(text) from public, anon, authenticated;
 
 -- =====================================================================
 -- OPTIONAL: FULL RESET (destroys ALL data). Uncomment and run ONLY if you want a clean slate.
