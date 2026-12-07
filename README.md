@@ -163,3 +163,61 @@ Vite serves the app at [http://localhost:3000](http://localhost:3000).
 5. Deploy, then test the storefront, direct navigation to `/admin`, `/checkout` and `/product/:slug`, customer flows, and database writes.
 
 AmarMart uses client-side routing. If direct visits to nested routes return a 404 on your hosting setup, configure an SPA rewrite to serve `/index.html` for those paths, while preserving static asset requests. Do not treat the current `VITE_ADMIN_SECRET` mechanism as production-grade access control.
+
+## Deployment to Shared Web Hosting (cPanel / Hostinger / Nginx)
+
+### 1. Configure production environment variables and build
+
+On your build machine, create or update `.env.local` in the project root with the production Supabase project URL and its public anon key:
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PRODUCTION_PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_PRODUCTION_ANON_KEY
+VITE_ADMIN_SECRET=YOUR_CONFIGURED_ADMIN_VALUE
+```
+
+Vite embeds `VITE_*` values into the generated frontend at build time. Use only the Supabase anon/public key; never put a service-role key in the frontend. Keep `.env.local` private and out of version control. Install dependencies if needed, then create the static site:
+
+```bash
+npm install
+npm run build
+```
+
+The production files will be generated in `dist/`. Vite also copies `public/.htaccess` into `dist/.htaccess`.
+
+### 2. Upload the static site
+
+1. Open your hosting account's **cPanel File Manager** (or connect using FTP/SFTP).
+2. Open the document root for your domain, usually `public_html/`.
+3. Upload **the contents of `dist/`**—including `index.html`, `assets/`, and `.htaccess`—directly into `public_html/`. Do not upload the `dist` directory itself as a nested folder.
+4. If `.htaccess` is not visible in File Manager, enable **Show Hidden Files (dotfiles)**. Some FTP clients also hide dotfiles; enable their option to transfer hidden files or create/upload `.htaccess` manually.
+5. Confirm that `public_html/index.html` and `public_html/.htaccess` exist, then open the domain and verify the site loads.
+
+### 3. Enable Apache SPA routing
+
+The repository includes [`public/.htaccess`](public/.htaccess), and Vite copies it into the build output. It lets real files and directories load normally, while sending application routes such as `/checkout`, `/admin`, `/product/:slug`, and `/page/:slug` to the React entry point. This prevents a `404 Not Found` when a visitor refreshes or directly opens a nested route.
+
+The exact rule in `public/.htaccess` is:
+
+```apache
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>
+```
+
+For Apache or compatible LiteSpeed hosting, ensure `mod_rewrite` is enabled and `.htaccess` overrides are allowed for the site. If your host uses Nginx directly, `.htaccess` is ignored; ask the server administrator to configure the equivalent fallback in the site's Nginx server block:
+
+```nginx
+location / {
+    try_files $uri $uri/ /index.html;
+}
+```
+
+### 4. Verify the deployment
+
+Open the homepage, then directly visit and refresh `/checkout`, `/admin`, a valid `/product/:slug`, and a published `/page/:slug`. Also test Supabase-backed reads and writes. Apply the current [`supabase/schema.sql`](supabase/schema.sql) to the production Supabase project before relying on database features.
