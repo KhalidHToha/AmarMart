@@ -873,6 +873,42 @@ const mapProductToRow = (product: Product): ProductRow => ({
   slug: product.slug ?? null,
 });
 
+const productRpcArguments = (row: ProductRow, adminSecret: string) => ({
+  p_secret: adminSecret,
+  p_id: row.id,
+  p_name: row.name,
+  p_brand: row.brand,
+  p_sub_category: row.sub_category,
+  p_category_key: row.category_key ?? 'mens-fashion',
+  p_section: row.section,
+  p_is_flash_sale: row.is_flash_sale ?? false,
+  p_price: row.price,
+  p_original_price: row.original_price,
+  p_discount_percent: row.discount_percent,
+  p_warranty: row.warranty,
+  p_badge_text: row.badge_text,
+  p_stock: row.stock ?? 0,
+  p_in_stock: row.in_stock,
+  p_rating: row.rating,
+  p_review_count: row.review_count,
+  p_visual_type: row.visual_type,
+  p_accent_color: row.accent_color,
+  p_secondary_color: row.secondary_color,
+  p_image_url: row.image_url ?? null,
+  p_specs: row.specs,
+  p_colors: row.colors ?? [],
+  p_sizes: row.sizes ?? [],
+  p_tags: row.tags ?? [],
+  p_sku: row.sku ?? null,
+  p_description: row.description ?? '',
+  p_gallery_images: row.gallery_images ?? [],
+  p_highlights: row.highlights ?? [],
+  p_is_active: row.is_active !== false,
+  p_is_new: row.is_new === true,
+  p_is_featured: row.is_featured === true,
+  p_slug: row.slug ?? null,
+});
+
 const mapRowToOrder = (row: OrderRow): OrderConfirmation => ({
   orderId: row.order_code || row.order_id || '',
   customerId: row.customer_id ?? undefined,
@@ -1078,7 +1114,7 @@ export const fetchProducts = async (): Promise<FetchProductsResult> => {
   }
 };
 
-export const seedDemoProductsToStore = async (): Promise<SeedProductsResult> => {
+export const seedDemoProductsToStore = async (adminSecret: string): Promise<SeedProductsResult> => {
   if (!isSupabaseConfigured || !supabase) {
     saveLocalProducts(ALL_PRODUCTS);
     return {
@@ -1089,26 +1125,32 @@ export const seedDemoProductsToStore = async (): Promise<SeedProductsResult> => 
   }
 
   try {
-    const rows = ALL_PRODUCTS.map(mapProductToRow);
-    const { data, error } = await supabase
-      .from('products')
-      .upsert(rows, { onConflict: 'id' })
-      .select('*');
-
-    if (error) {
+    const { data: existing, error: readError } = await supabase.from('products').select('id');
+    if (readError) {
       return {
         ok: false,
         products: ALL_PRODUCTS,
-        errorMessage: error.message,
+        errorMessage: reportSupabaseError('seedProducts.read', readError, 'Could not check existing products.').message,
       };
     }
-
-    const mapped =
-      Array.isArray(data) && data.length > 0
-        ? (data as ProductRow[]).map(mapRowToProduct)
-        : ALL_PRODUCTS;
-    saveLocalProducts(mapped);
-    return { ok: true, products: mapped };
+    const existingIds = new Set(((existing ?? []) as Array<{ id: string }>).map(({ id }) => id));
+    const results = await Promise.all(
+      ALL_PRODUCTS.map((product) =>
+        existingIds.has(product.id)
+          ? updateProductInStore(product, adminSecret)
+          : createProductInStore(product, adminSecret)
+      )
+    );
+    const failure = results.find((result) => !result.ok);
+    if (failure) {
+      return {
+        ok: false,
+        products: ALL_PRODUCTS,
+        errorMessage: failure.message || 'One or more demo products were not saved.',
+      };
+    }
+    saveLocalProducts(ALL_PRODUCTS);
+    return { ok: true, products: ALL_PRODUCTS };
   } catch (err) {
     return {
       ok: false,
@@ -1128,15 +1170,9 @@ export const createProductInStore = async (product: Product, adminSecret: string
     row.image_url = sanitizeImageUrl(row.image_url) ?? row.image_url;
     row.gallery_images = row.gallery_images?.map(img => sanitizeImageUrl(img) ?? img).filter(Boolean) ?? [];
 
-    const { data, error } = await supabase.rpc('admin_create_product', {
-      p_secret: adminSecret,
-      p_product: { ...row },
-    });
+    const { error } = await supabase.rpc('admin_create_product', productRpcArguments(row, adminSecret));
     if (error) {
       return reportSupabaseError('createProduct', error, 'Product was not saved to the database.');
-    }
-    if (data && !data.success) {
-      return { ok: false, message: data.message || 'Product was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1154,15 +1190,9 @@ export const updateProductInStore = async (product: Product, adminSecret: string
     row.image_url = sanitizeImageUrl(row.image_url) ?? row.image_url;
     row.gallery_images = row.gallery_images?.map(img => sanitizeImageUrl(img) ?? img).filter(Boolean) ?? [];
 
-    const { data, error } = await supabase.rpc('admin_update_product', {
-      p_secret: adminSecret,
-      p_product: { ...row },
-    });
+    const { error } = await supabase.rpc('admin_update_product', productRpcArguments(row, adminSecret));
     if (error) {
       return reportSupabaseError('updateProduct', error, 'Product change was not saved to the database.');
-    }
-    if (data && !data.success) {
-      return { ok: false, message: data.message || 'Product change was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1172,17 +1202,19 @@ export const updateProductInStore = async (product: Product, adminSecret: string
 
 export const updateProductStockInStore = async (
   productId: string,
-  stock: number
+  stock: number,
+  adminSecret: string
 ): Promise<SupabaseWriteResult> => {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, message: 'Supabase is not configured; stock saved on this browser only.' };
   }
-  const safeStock = Math.max(0, stock);
+  const safeStock = Math.max(0, Math.trunc(stock));
   try {
-    const { error } = await supabase
-      .from('products')
-      .update({ stock: safeStock, in_stock: safeStock > 0 })
-      .eq('id', productId);
+    const { error } = await supabase.rpc('admin_update_product_stock', {
+      p_secret: adminSecret,
+      p_id: productId,
+      p_stock: safeStock,
+    });
     if (error) {
       return reportSupabaseError('updateStock', error, 'Stock change was not saved to the database.');
     }
@@ -1197,15 +1229,12 @@ export const deleteProductFromStore = async (productId: string, adminSecret: str
     return { ok: false, message: 'Supabase is not configured; deletion applied on this browser only.' };
   }
   try {
-    const { data, error } = await supabase.rpc('admin_delete_product', {
+    const { error } = await supabase.rpc('admin_delete_product', {
       p_secret: adminSecret,
-      p_product_id: productId,
+      p_id: productId,
     });
     if (error) {
       return reportSupabaseError('deleteProduct', error, 'Product was not deleted from the database.');
-    }
-    if (data && !data.success) {
-      return { ok: false, message: data.message || 'Product was not deleted from the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1218,7 +1247,7 @@ export interface ResetCatalogResult {
   write: SupabaseWriteResult;
 }
 
-export const resetCatalogInStore = async (): Promise<ResetCatalogResult> => {
+export const resetCatalogInStore = async (adminSecret: string): Promise<ResetCatalogResult> => {
   saveLocalProducts(ALL_PRODUCTS);
   if (!isSupabaseConfigured || !supabase) {
     return {
@@ -1227,21 +1256,35 @@ export const resetCatalogInStore = async (): Promise<ResetCatalogResult> => {
     };
   }
   try {
-    const { error: deleteError } = await supabase.from('products').delete().neq('id', '');
-    if (deleteError) {
-      // Stop here: continuing would leave the catalog partially cleared.
+    const { data: existing, error: readError } = await supabase.from('products').select('id');
+    if (readError) {
       return {
         products: ALL_PRODUCTS,
-        write: reportSupabaseError('resetCatalog.delete', deleteError, 'Catalog was not cleared in the database.'),
+        write: reportSupabaseError('resetCatalog.read', readError, 'Catalog could not be read from the database.'),
       };
     }
-    const { error: upsertError } = await supabase
-      .from('products')
-      .upsert(ALL_PRODUCTS.map(mapProductToRow), { onConflict: 'id' });
-    if (upsertError) {
+
+    const deleted = await Promise.all(
+      ((existing ?? []) as Array<{ id: string }>).map(({ id }) =>
+        deleteProductFromStore(id, adminSecret)
+      )
+    );
+    const deletionFailure = deleted.find((result) => !result.ok);
+    if (deletionFailure) {
       return {
         products: ALL_PRODUCTS,
-        write: reportSupabaseError('resetCatalog.upsert', upsertError, 'Default catalog was not written to the database.'),
+        write: deletionFailure,
+      };
+    }
+
+    const created = await Promise.all(
+      ALL_PRODUCTS.map((product) => createProductInStore(product, adminSecret))
+    );
+    const creationFailure = created.find((result) => !result.ok);
+    if (creationFailure) {
+      return {
+        products: ALL_PRODUCTS,
+        write: creationFailure,
       };
     }
     return { products: ALL_PRODUCTS, write: { ok: true } };
@@ -1605,22 +1648,22 @@ export const fetchOrders = async (): Promise<OrderConfirmation[]> => {
   }
 };
 
-export const createOrderInStore = async (order: OrderConfirmation): Promise<SupabaseWriteResult> => {
+export const createOrderInStore = async (
+  order: OrderConfirmation,
+  settings: StoreSettings
+): Promise<SupabaseWriteResult> => {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, message: 'Supabase is not configured; order saved on this browser only.' };
   }
   try {
-    // Use the guest checkout RPC for server-side price/qty validation
-    // For logged-in users, we still use the direct insert but the RPC handles both
-    const { data, error } = await supabase.rpc('rpc_create_order_guest', {
+    // The RPC validates prices and stock and creates the order in one database transaction.
+    const { error } = await supabase.rpc('rpc_create_order_guest', {
       p_order_code: order.orderId,
-      p_customer_id: order.customerId ?? null,
       p_customer_name: order.customerName,
       p_phone: order.phone,
-      p_address: order.address,
       p_district: order.district,
+      p_address: order.address,
       p_delivery_zone: order.deliveryZone,
-      p_delivery_charge: order.deliveryCharge,
       p_payment_method: order.paymentMethod,
       p_payment_method_title: order.paymentMethodTitle ?? null,
       p_payment_gateway_type: order.paymentGatewayType ?? null,
@@ -1628,17 +1671,18 @@ export const createOrderInStore = async (order: OrderConfirmation): Promise<Supa
       p_trx_id: order.bkashTrxId ?? null,
       p_payment_email: order.paymentEmail ?? null,
       p_payment_phone: order.paymentPhone ?? null,
-      p_items: order.items,
-      p_subtotal: order.subtotal,
-      p_promo_discount: order.promoDiscount,
-      p_total_amount: order.total,
-      p_status: order.status,
+      p_items: order.items.map((item) => ({
+        id: item.product.id,
+        qty: item.quantity,
+        product: item.product,
+        quantity: item.quantity,
+        selectedVariant: item.selectedVariant ?? null,
+      })),
+      p_inside_dhaka_fee: Math.max(0, Math.trunc(settings.insideDhakaFee)),
+      p_outside_dhaka_fee: Math.max(0, Math.trunc(settings.outsideDhakaFee)),
     });
     if (error) {
       return reportSupabaseError('createOrder', error, 'Order was not saved to the database.');
-    }
-    if (data && !data.success) {
-      return { ok: false, message: data.message || 'Order was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1655,16 +1699,13 @@ export const updateOrderStatusInStore = async (
     return { ok: false, message: 'Supabase is not configured; status saved on this browser only.' };
   }
   try {
-    const { data, error } = await supabase.rpc('admin_update_order_status', {
+    const { error } = await supabase.rpc('admin_update_order_status', {
       p_secret: adminSecret,
       p_order_code: orderId,
       p_status: status,
     });
     if (error) {
       return reportSupabaseError('updateOrderStatus', error, 'Order status was not saved to the database.');
-    }
-    if (data && !data.success) {
-      return { ok: false, message: data.message || 'Order status was not saved to the database.' };
     }
     return { ok: true };
   } catch (err) {
@@ -1771,8 +1812,8 @@ export const fetchStoreSettings = async (): Promise<StoreSettings> => {
 
 export const saveStoreSettingsToStore = async (
   settings: StoreSettings,
-  appearance?: AppearanceSettings,
-  adminSecret?: string
+  appearance: AppearanceSettings | undefined,
+  adminSecret: string
 ): Promise<SupabaseWriteResult> => {
   saveLocalStoreSettings(settings);
   if (appearance) {
@@ -1782,81 +1823,26 @@ export const saveStoreSettingsToStore = async (
     return { ok: false, message: 'Supabase is not configured; settings saved on this browser only.' };
   }
 
-  // Use the new admin RPC if adminSecret is provided
-  if (adminSecret) {
-    try {
-      // Sanitize hero banner image
-      const sanitizedHeroBanner = sanitizeImageUrl(settings.heroBannerImage) ?? settings.heroBannerImage;
-
-      const { data, error } = await supabase.rpc('admin_update_store_settings', {
-        p_secret: adminSecret,
-        p_store_name: settings.storeName,
-        p_helpline_number: settings.helplineNumber,
-        p_bkash_number: settings.bkashNumber,
-        p_inside_dhaka_fee: Math.max(0, settings.insideDhakaFee),
-        p_outside_dhaka_fee: Math.max(0, settings.outsideDhakaFee),
-        p_hero_headline: settings.heroHeadline,
-        p_hero_subtext: settings.heroSubtext,
-        p_hero_banner_image: sanitizedHeroBanner,
-        p_payment_gateways: settings.paymentGateways,
-        p_appearance_config: appearance ?? null,
-      });
-      if (error) {
-        return reportSupabaseError('saveStoreSettings', error, 'Settings were not saved to the database.');
-      }
-      if (data && !data.success) {
-        return { ok: false, message: data.message || 'Settings were not saved to the database.' };
-      }
-      return { ok: true };
-    } catch (err) {
-      return reportSupabaseError('saveStoreSettings', err, 'Settings were not saved to the database.');
-    }
-  }
-
-  // Fallback to direct table upsert (for backwards compatibility without adminSecret)
-  const basePayload = {
-    id: 1,
-    store_name: settings.storeName,
-    helpline_number: settings.helplineNumber,
-    bkash_number: settings.bkashNumber,
-    inside_dhaka_fee: Math.max(0, settings.insideDhakaFee),
-    outside_dhaka_fee: Math.max(0, settings.outsideDhakaFee),
-    hero_headline: settings.heroHeadline,
-    hero_subtext: settings.heroSubtext,
-    hero_banner_image: settings.heroBannerImage || '',
-    updated_at: new Date().toISOString(),
-  };
-
-  const gatewayPayload = { payment_gateways: settings.paymentGateways };
-
   try {
-    const payload = {
-      ...basePayload,
-      ...gatewayPayload,
-      ...(appearance ? { appearance_config: appearance } : {}),
-    };
-
-    const { error } = await supabase
-      .from('store_settings')
-      .upsert(payload, { onConflict: 'id' });
-
-    if (!error) return { ok: true };
-
-    // Graceful degradation when the DB predates the newer columns: retry with the
-    // core columns only. Gateways remain persisted in localStorage in that case.
-    const missingColumn = error.message.toLowerCase();
-    if (missingColumn.includes('appearance_config') || missingColumn.includes('payment_gateways')) {
-      console.warn('[Supabase] store_settings is missing newer columns; retrying with core columns. Run supabase/schema.sql.');
-      const { error: fallbackError } = await supabase
-        .from('store_settings')
-        .upsert(basePayload, { onConflict: 'id' });
-      if (fallbackError) {
-        return reportSupabaseError('saveStoreSettings.fallback', fallbackError, 'Settings were not saved to the database.');
-      }
-      return { ok: true, message: 'Saved core settings. Run supabase/schema.sql to enable appearance and gateway sync.' };
+    const sanitizedHeroBanner = sanitizeImageUrl(settings.heroBannerImage) ?? settings.heroBannerImage;
+    const { error } = await supabase.rpc('admin_update_store_settings', {
+      p_secret: adminSecret,
+      p_store_name: settings.storeName,
+      p_helpline_number: settings.helplineNumber,
+      p_bkash_number: settings.bkashNumber,
+      p_inside_dhaka_fee: Math.max(0, Math.trunc(settings.insideDhakaFee)),
+      p_outside_dhaka_fee: Math.max(0, Math.trunc(settings.outsideDhakaFee)),
+      p_hero_headline: settings.heroHeadline,
+      p_hero_subtext: settings.heroSubtext,
+      p_hero_banner_image: sanitizedHeroBanner,
+      p_appearance_config: appearance ?? null,
+      p_payment_gateways: settings.paymentGateways,
+      p_admin_secret: adminSecret,
+    });
+    if (error) {
+      return reportSupabaseError('saveStoreSettings', error, 'Settings were not saved to the database.');
     }
-
-    return reportSupabaseError('saveStoreSettings', error, 'Settings were not saved to the database.');
+    return { ok: true };
   } catch (err) {
     return reportSupabaseError('saveStoreSettings', err, 'Settings were not saved to the database.');
   }

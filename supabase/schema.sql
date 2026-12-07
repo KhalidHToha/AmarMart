@@ -617,8 +617,15 @@ $$;
 -- ---------------------------------------------------------------------
 -- Product Admin Mutations
 -- ---------------------------------------------------------------------
+drop function if exists public.admin_create_product(
+  text, text, text, text, text, text, boolean, integer, integer, integer,
+  text, text, integer, boolean, numeric, integer, text, text, text, text,
+  jsonb, jsonb, jsonb, jsonb, text, text, text[], text[], boolean, boolean, boolean, text
+);
+
 create or replace function public.admin_create_product(
   p_secret text,
+  p_id text,
   p_name text,
   p_brand text,
   p_sub_category text,
@@ -667,14 +674,14 @@ begin
   p_image_url := public.sanitize_image_url(p_image_url);
 
   insert into public.products (
-    name, brand, sub_category, category_key, section, is_flash_sale,
+    id, name, brand, sub_category, category_key, section, is_flash_sale,
     price, original_price, discount_percent, warranty, badge_text,
     stock, in_stock, rating, review_count, visual_type, accent_color,
     secondary_color, image_url, specs, colors, sizes, tags,
     sku, description, gallery_images, highlights,
     is_active, is_new, is_featured, slug
   ) values (
-    p_name, p_brand, p_sub_category, p_category_key, p_section, p_is_flash_sale,
+    p_id, p_name, p_brand, p_sub_category, p_category_key, p_section, p_is_flash_sale,
     p_price, p_original_price, p_discount_percent, p_warranty, p_badge_text,
     p_stock, p_in_stock, p_rating, p_review_count, p_visual_type, p_accent_color,
     p_secondary_color, p_image_url, p_specs, p_colors, p_sizes, p_tags,
@@ -798,6 +805,35 @@ begin
 end;
 $$;
 
+create or replace function public.admin_update_product_stock(
+  p_secret text,
+  p_id text,
+  p_stock integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.check_admin_secret(p_secret) then
+    raise exception 'Admin access denied.' using errcode = '42501';
+  end if;
+  if p_stock < 0 then
+    raise exception 'Stock cannot be negative.' using errcode = 'P0001';
+  end if;
+
+  update public.products
+  set stock = p_stock,
+      in_stock = p_stock > 0
+  where id = p_id;
+
+  if not found then
+    raise exception 'Product not found.' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
 -- ---------------------------------------------------------------------
 -- Order Admin Mutations
 -- ---------------------------------------------------------------------
@@ -890,7 +926,12 @@ $$;
 -- 7. GUEST CHECKOUT RPC FUNCTION (Server-side price/qty validation)
 -- =====================================================================
 
+drop function if exists public.rpc_create_order_guest(
+  text, text, text, text, text, text, text, text, text, text, text, text, jsonb, integer, integer
+);
+
 create or replace function public.rpc_create_order_guest(
+  p_order_code text,
   p_customer_name text,
   p_phone text,
   p_district text,
@@ -926,8 +967,10 @@ declare
   v_original_price integer;
   v_discount_percent integer;
 begin
-  -- Generate order code
-  v_order_code := 'AM' || to_char(now(), 'YYYYMMDD') || '-' || upper(substring(encode(gen_random_bytes(4), 'hex') from 1 for 6));
+  v_order_code := nullif(trim(p_order_code), '');
+  if v_order_code is null then
+    raise exception 'Order code is required.' using errcode = 'P0001';
+  end if;
 
   -- Validate and calculate totals server-side
   if p_items is null or jsonb_typeof(p_items) <> 'array' then
@@ -988,7 +1031,8 @@ begin
     v_order_code, p_customer_name, p_phone, p_district, p_address, p_delivery_zone,
     v_delivery_charge, p_payment_method, p_payment_method_title, p_payment_gateway_type,
     p_bkash_number, p_trx_id, p_payment_email, p_payment_phone,
-    p_items, v_subtotal, v_promo_discount, v_total_amount, 'Pending'
+    p_items, v_subtotal, v_promo_discount, v_total_amount,
+    case when p_payment_gateway_type = 'international' then 'Awaiting Payment' else 'Pending' end
   ) returning * into v_order;
 
   -- Decrement stock (atomic with order creation)
@@ -1070,7 +1114,7 @@ grant execute on function public.admin_delete_customer(text, uuid) to anon, auth
 
 -- New admin mutation RPCs
 grant execute on function public.admin_create_product(
-  text, text, text, text, text, text, boolean, integer, integer, integer,
+  text, text, text, text, text, text, text, boolean, integer, integer, integer,
   text, text, integer, boolean, numeric, integer, text, text, text, text,
   jsonb, jsonb, jsonb, jsonb, text, text, text[], text[], boolean, boolean, boolean, text
 ) to anon, authenticated;
@@ -1082,6 +1126,7 @@ grant execute on function public.admin_update_product(
 ) to anon, authenticated;
 
 grant execute on function public.admin_delete_product(text, text) to anon, authenticated;
+grant execute on function public.admin_update_product_stock(text, text, integer) to anon, authenticated;
 grant execute on function public.admin_update_order_status(text, text, text) to anon, authenticated;
 grant execute on function public.admin_update_store_settings(
   text, text, text, text, integer, integer, text, text, text, jsonb, jsonb, text
@@ -1089,7 +1134,7 @@ grant execute on function public.admin_update_store_settings(
 
 -- Guest checkout RPC
 grant execute on function public.rpc_create_order_guest(
-  text, text, text, text, text, text, text, text, text, text, text, text, jsonb, integer, integer
+  text, text, text, text, text, text, text, text, text, text, text, text, text, jsonb, integer, integer
 ) to anon, authenticated;
 
 -- Image sanitization helper (callable by admin functions)

@@ -501,7 +501,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setOrders((prev) => [stamped, ...prev]);
     setCart([]);
-    void createOrderInStore(stamped).then((result) => {
+    void createOrderInStore(stamped, settings).then((result) => {
       if (!result.ok) showToast(`Order save failed: ${result.message ?? 'not saved to database.'}`);
     });
 
@@ -519,9 +519,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const orderedQty = qtyByProductId.get(prod.id);
           if (!orderedQty) return prod;
           const nextStock = Math.max(0, prod.stock - orderedQty);
-          void updateProductStockInStore(prod.id, nextStock).then((result) => {
-            if (!result.ok) showToast(`Stock sync failed for "${prod.name}"`);
-          });
           return {
             ...prod,
             stock: nextStock,
@@ -530,7 +527,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         })
       );
     }
-  }, [customerSession, showToast]);
+  }, [customerSession, settings, showToast]);
 
   const updateOrderStatus = useCallback(
     (orderId: string, status: OrderStatus) => {
@@ -638,7 +635,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           p.id === productId ? { ...p, stock: safeStock, inStock: safeStock > 0 } : p
         )
       );
-      void updateProductStockInStore(productId, safeStock).then((result) => {
+      void updateProductStockInStore(productId, safeStock, ADMIN_SECRET).then((result) => {
         if (!result.ok) showToast(`Stock save failed: ${result.message ?? 'not saved to database.'}`);
       });
       showToast(
@@ -665,7 +662,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const seedDemoProducts = useCallback(async () => {
     setIsSeedingProducts(true);
     try {
-      const result = await seedDemoProductsToStore();
+      const result = await seedDemoProductsToStore(ADMIN_SECRET);
       setProducts(result.products);
       if (result.ok) {
         setIsProductsDbEmpty(false);
@@ -679,7 +676,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [showToast]);
 
   const resetCatalog = useCallback(() => {
-    void resetCatalogInStore().then(({ products: restored, write }) => {
+    void resetCatalogInStore(ADMIN_SECRET).then(({ products: restored, write }) => {
       setProducts(restored);
       setIsProductsDbEmpty(false);
       if (write.ok) {
@@ -695,7 +692,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // Gateways are managed by their own actions; never let a settings-form save clobber them.
       const merged = { ...nextSettings, paymentGateways: settings.paymentGateways };
       setSettings(merged);
-      void saveStoreSettingsToStore(merged, appearance);
+      void saveStoreSettingsToStore(merged, appearance, ADMIN_SECRET);
       showToast('Storefront settings saved & live');
     },
     [appearance, settings.paymentGateways, showToast]
@@ -704,7 +701,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const resetSettings = useCallback(() => {
     const defaults = { ...DEFAULT_STORE_SETTINGS, paymentGateways: DEFAULT_PAYMENT_GATEWAYS };
     setSettings(defaults);
-    void saveStoreSettingsToStore(defaults, appearance);
+    void saveStoreSettingsToStore(defaults, appearance, ADMIN_SECRET);
     showToast('Storefront settings restored to defaults');
   }, [appearance, showToast]);
 
@@ -712,7 +709,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (nextGateways: PaymentGateway[], message: string) => {
       const nextSettings = { ...settings, paymentGateways: nextGateways };
       setSettings(nextSettings);
-      void saveStoreSettingsToStore(nextSettings, appearance);
+      void saveStoreSettingsToStore(nextSettings, appearance, ADMIN_SECRET);
       showToast(message);
     },
     [settings, appearance, showToast]
@@ -840,7 +837,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (settingsPatch) {
         setSettings(mergedSettings);
       }
-      void saveStoreSettingsToStore(mergedSettings, nextAppearance);
+      void saveStoreSettingsToStore(mergedSettings, nextAppearance, ADMIN_SECRET);
       showToast('Appearance published & live on storefront');
     },
     [settings, showToast]
@@ -848,7 +845,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const resetAppearance = useCallback(() => {
     setAppearance(DEFAULT_APPEARANCE_SETTINGS);
-    void saveStoreSettingsToStore(settings, DEFAULT_APPEARANCE_SETTINGS);
+    void saveStoreSettingsToStore(settings, DEFAULT_APPEARANCE_SETTINGS, ADMIN_SECRET);
     showToast('Appearance reset to default theme');
   }, [settings, showToast]);
 
@@ -857,7 +854,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // Compute the next value outside the state updater so the save runs once, not per StrictMode pass.
       const nextAppearance: AppearanceSettings = { ...appearance, pages: nextPages };
       setAppearance(nextAppearance);
-      void saveStoreSettingsToStore(settings, nextAppearance);
+      void saveStoreSettingsToStore(settings, nextAppearance, ADMIN_SECRET);
     },
     [appearance, settings]
   );
